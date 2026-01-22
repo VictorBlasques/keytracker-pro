@@ -1,9 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AppBar, Toolbar, Typography, Button, Container } from '@mui/material';
-import { Home as HomeIcon, VpnKey as KeyIcon } from '@mui/icons-material';
+import { AppBar, Toolbar, Typography, Button, Container, Fab } from '@mui/material';
+import { Home as HomeIcon, VpnKey as KeyIcon, Chat as ChatIcon } from '@mui/icons-material';
+import Chatbot from './Chatbot';
 
 function Layout({ children }) {
+  const [isChatbotOpen, setChatbotOpen] = useState(false);
+
+  const toggleChatbot = () => {
+    setChatbotOpen(!isChatbotOpen);
+  };
+
   return (
     <div className="app-background">
       <AppBar
@@ -33,6 +40,19 @@ function Layout({ children }) {
       <Container component="main" sx={{ pt: 4, pb: 4 }}>
         {children}
       </Container>
+      <Chatbot isOpen={isChatbotOpen} onClose={toggleChatbot} />
+      <Fab
+        color="primary"
+        aria-label="chat"
+        onClick={toggleChatbot}
+        sx={{
+          position: 'fixed',
+          bottom: 20,
+          right: 20,
+        }}
+      >
+        <ChatIcon />
+      </Fab>
     </div>
   );
 }

@@ -11,6 +11,10 @@ import KeyDetails from './pages/KeyDetails';
 import Admin from './pages/Admin';
 import Login from './pages/Login';
 
+// O Chatbot não é mais importado globalmente
+// import Chatbot from './components/Chatbot';
+// import './styles/Chatbot.css';
+
 function App() {
   return (
     <AuthProvider>
@@ -77,6 +81,8 @@ function MainApp() {
           />
         </Routes>
       </Box>
+
+      {/* O Chatbot e seu botão foram removidos daqui */}
     </div>
   );
 }

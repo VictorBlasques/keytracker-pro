@@ -16,6 +16,7 @@ import {
   Box,
   Paper,
   Chip,
+  Fab,
 } from '@mui/material';
 import haversine from 'haversine-distance';
 import {
@@ -25,8 +26,11 @@ import {
   PlayCircleOutline as UseIcon,
   CheckCircleOutline as ReturnIcon,
   ExitToApp as WithdrawIcon,
+  Chat as ChatIcon,
 } from '@mui/icons-material';
 import Map from '../components/Map';
+import Chatbot from '../components/Chatbot';
+import '../styles/Chatbot.css';
 
 function KeyDetails() {
   const { id } = useParams();
@@ -34,6 +38,11 @@ function KeyDetails() {
   const [userLocation, setUserLocation] = useState(null);
   const [canWithdraw, setCanWithdraw] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [isChatbotOpen, setChatbotOpen] = useState(false);
+
+  const toggleChatbot = () => {
+    setChatbotOpen(!isChatbotOpen);
+  };
 
   useEffect(() => {
     const keyDocRef = doc(otherDb, 'keys', id);
@@ -105,137 +114,155 @@ function KeyDetails() {
   }
 
   return (
-    <Container
-      maxWidth={false}
-      sx={{ height: 'calc(100vh - 64px)', display: 'flex', p: 0 }}
-    >
-      <Grid container sx={{ flexGrow: 1 }}>
-        <Grid item xs={12} md={7} sx={{ height: '100%' }}>
-          {key && <Map keys={[key]} />}
-        </Grid>
-        <Grid
-          item
-          xs={12}
-          md={5}
-          sx={{
-            display: 'flex',
-            width: '100%',
-            flexDirection: 'column',
-            backgroundColor: '#f4f6f8',
-            gap: 3,
-            overflowY: 'auto'
-          }}
-        >
-          {/* Key Info Card */}
-          <Paper
-            elevation={2}
+    <>
+      <Container
+        maxWidth={false}
+        sx={{ height: 'calc(100vh - 64px)', display: 'flex', p: 0 }}
+      >
+        <Grid container sx={{ flexGrow: 1 }}>
+          <Grid item xs={12} md={7} sx={{ height: '100%' }}>
+            {key && <Map keys={[key]} />}
+          </Grid>
+          <Grid
+            item
+            xs={12}
+            md={5}
             sx={{
-              p: 2,
-              borderRadius: '12px',
               display: 'flex',
-              alignItems: 'center',
-              gap: 2,
+              width: '100%',
+              flexDirection: 'column',
+              backgroundColor: '#f4f6f8',
+              gap: 3,
+              overflowY: 'auto',
+              p: 3,
             }}
           >
-            <KeyIcon color="primary" sx={{ fontSize: 40 }} />
-            <Box>
-              <Typography variant="h5" fontWeight="bold">{key.name}</Typography>
-              <Chip 
-                label={key.status.replace('_', ' ').toUpperCase()}
-                color={key.status === 'available' ? 'success' : 'warning'}
-                size="small"
-              />
-            </Box>
-          </Paper>
-
-          {/* Actions Card */}
-          <Paper
-            elevation={2}
-            sx={{ p: 2, borderRadius: '12px' }}
-          >
-            <Typography variant="h6" gutterBottom fontWeight="bold">Actions</Typography>
-            <Box
+            {/* Key Info Card */}
+            <Paper
+              elevation={2}
               sx={{
+                p: 2,
+                borderRadius: '12px',
                 display: 'flex',
-                flexDirection: 'column',
-                gap: 1.5,
+                alignItems: 'center',
+                gap: 2,
               }}
             >
-              {key.status === 'available' ? (
-                <Button
-                  variant="contained"
-                  startIcon={<WithdrawIcon />}
-                  onClick={() => handleAction('withdraw')}
-                  disabled={!canWithdraw}
-                  fullWidth
-                >
-                  Withdraw Key
-                </Button>
-              ) : (
-                <>
-                  <Button
-                    variant="contained"
-                    startIcon={<UseIcon />}
-                    onClick={() => handleAction('use')}
-                    fullWidth
-                  >
-                    Register Use
-                  </Button>
-                  <Button
-                    variant="contained"
-                    color="secondary"
-                    startIcon={<ReturnIcon />}
-                    onClick={() => handleAction('return')}
-                    fullWidth
-                  >
-                    Return Key
-                  </Button>
-                </>
-              )}
-            </Box>
-          </Paper>
+              <KeyIcon color="primary" sx={{ fontSize: 40 }} />
+              <Box>
+                <Typography variant="h5" fontWeight="bold">{key.name}</Typography>
+                <Chip
+                  label={key.status.replace('_', ' ').toUpperCase()}
+                  color={key.status === 'available' ? 'success' : 'warning'}
+                  size="small"
+                />
+              </Box>
+            </Paper>
 
-          {/* History Card */}
-          <Paper
-            elevation={2}
-            sx={{
-              p: 2,
-              borderRadius: '12px',
-              flexGrow: 1,
-              display: 'flex',
-              flexDirection: 'column',
-              minHeight: 0
-            }}
-          >
-            <Typography variant="h6" gutterBottom fontWeight="bold">History</Typography>
-            <Divider sx={{ mb: 1 }}/>
-            <Box sx={{ overflowY: 'auto', flexGrow: 1 }}>
-              <List disablePadding>
-                {key.history && key.history.length > 0 ? (
-                  key.history
-                    .slice()
-                    .reverse()
-                    .map((item, index) => (
-                      <ListItem key={index} divider>
-                        <ListItemIcon>
-                          <LocationIcon color="primary" />
-                        </ListItemIcon>
-                        <ListItemText
-                          primary={item.action.toUpperCase()}
-                          secondary={item.timestamp}
-                        />
-                      </ListItem>
-                    ))
+            {/* Actions Card */}
+            <Paper
+              elevation={2}
+              sx={{ p: 2, borderRadius: '12px' }}
+            >
+              <Typography variant="h6" gutterBottom fontWeight="bold">Actions</Typography>
+              <Box
+                sx={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 1.5,
+                }}
+              >
+                {key.status === 'available' ? (
+                  <Button
+                    variant="contained"
+                    startIcon={<WithdrawIcon />}
+                    onClick={() => handleAction('withdraw')}
+                    disabled={!canWithdraw}
+                    fullWidth
+                  >
+                    Withdraw Key
+                  </Button>
                 ) : (
-                  <Typography sx={{ textAlign: 'center', mt: 2, color: 'text.secondary' }}>No history yet.</Typography>
+                  <>
+                    <Button
+                      variant="contained"
+                      startIcon={<UseIcon />}
+                      onClick={() => handleAction('use')}
+                      fullWidth
+                    >
+                      Register Use
+                    </Button>
+                    <Button
+                      variant="contained"
+                      color="secondary"
+                      startIcon={<ReturnIcon />}
+                      onClick={() => handleAction('return')}
+                      fullWidth
+                    >
+                      Return Key
+                    </Button>
+                  </>
                 )}
-              </List>
-            </Box>
-          </Paper>
+              </Box>
+            </Paper>
 
+            {/* History Card */}
+            <Paper
+              elevation={2}
+              sx={{
+                p: 2,
+                borderRadius: '12px',
+                flexGrow: 1,
+                display: 'flex',
+                flexDirection: 'column',
+                minHeight: 0
+              }}
+            >
+              <Typography variant="h6" gutterBottom fontWeight="bold">History</Typography>
+              <Divider sx={{ mb: 1 }}/>
+              <Box sx={{ overflowY: 'auto', flexGrow: 1 }}>
+                <List disablePadding>
+                  {key.history && key.history.length > 0 ? (
+                    key.history
+                      .slice()
+                      .reverse()
+                      .map((item, index) => (
+                        <ListItem key={index} divider>
+                          <ListItemIcon>
+                            <LocationIcon color="primary" />
+                          </ListItemIcon>
+                          <ListItemText
+                            primary={item.action.toUpperCase()}
+                            secondary={item.timestamp}
+                          />
+                        </ListItem>
+                      ))
+                  ) : (
+                    <Typography sx={{ textAlign: 'center', mt: 2, color: 'text.secondary' }}>No history yet.</Typography>
+                  )}
+                </List>
+              </Box>
+            </Paper>
+          </Grid>
         </Grid>
-      </Grid>
-    </Container>
+      </Container>
+      
+      {/* O objeto key é passado diretamente para a prop aichat_context */}
+      {key && <Chatbot isOpen={isChatbotOpen} onClose={toggleChatbot} aichat_context={key} />}
+      <Fab
+        color="primary"
+        aria-label="chat"
+        onClick={toggleChatbot}
+        sx={{
+          position: 'fixed',
+          bottom: 20,
+          right: 20,
+          zIndex: 1000,
+        }}
+      >
+        <ChatIcon />
+      </Fab>
+    </>
   );
 }
 

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
+import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from '../firebase';
 import { Container, Card, CardContent, Typography, TextField, Button, Box, Alert } from '@mui/material';
 
@@ -9,35 +9,49 @@ function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [isSignUp, setIsSignUp] = useState(false);
 
-  const handleAuth = async () => {
+  const handleLogin = async () => {
     setError('');
     try {
-      if (isSignUp) {
-        await createUserWithEmailAndPassword(auth, email, password);
-      } else {
-        await signInWithEmailAndPassword(auth, email, password);
-      }
-      navigate('/');
+      await signInWithEmailAndPassword(auth, email, password);
+      navigate('/'); // Redireciona para a página principal após o login
     } catch (err) {
-      setError(err.message);
+      // Mapeia os erros do Firebase para mensagens amigáveis
+      switch (err.code) {
+        case 'auth/user-not-found':
+        case 'auth/wrong-password':
+        case 'auth/invalid-credential':
+          setError('Email ou senha inválidos.');
+          break;
+        case 'auth/invalid-email':
+          setError('O formato do email é inválido.');
+          break;
+        default:
+          setError('Ocorreu um erro ao tentar fazer o login.');
+          break;
+      }
     }
   };
 
   return (
     <Container maxWidth="xs" sx={{ mt: 8 }}>
-      <Card>
-        <CardContent>
-          <Typography variant="h5" sx={{ mb: 3, textAlign: 'center' }}>
-            {isSignUp ? 'Criar Conta' : 'Login'}
+      <Card elevation={4}>
+        <CardContent sx={{ p: 4 }}>
+          <Typography variant="h4" component="h1" sx={{ mb: 4, textAlign: 'center', fontWeight: 'bold' }}>
+            KeyTracker
           </Typography>
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-          <Box component="form" noValidate autoComplete="off">
+          <Box 
+            component="form" 
+            onSubmit={(e) => { e.preventDefault(); handleLogin(); }} 
+            noValidate 
+            autoComplete="off"
+          >
             <TextField
               label="Email"
               type="email"
               fullWidth
+              required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               sx={{ mb: 2 }}
@@ -46,6 +60,7 @@ function Login() {
               label="Senha"
               type="password"
               fullWidth
+              required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               sx={{ mb: 3 }}
@@ -54,18 +69,14 @@ function Login() {
               variant="contained" 
               color="primary" 
               fullWidth 
-              onClick={handleAuth}
-              sx={{ mb: 2 }}
+              type="submit"
+              size="large"
+              sx={{ 
+                py: 1.5, 
+                fontWeight: 'bold'
+              }}
             >
-              {isSignUp ? 'Criar Conta' : 'Entrar'}
-            </Button>
-            <Button 
-              variant="text" 
-              color="secondary" 
-              fullWidth 
-              onClick={() => setIsSignUp(!isSignUp)}
-            >
-              {isSignUp ? 'Já tem uma conta? Entrar' : 'Não tem uma conta? Crie uma'}
+              Entrar
             </Button>
           </Box>
         </CardContent>
