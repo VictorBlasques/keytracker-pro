@@ -24,33 +24,35 @@ import {
     CardContent, 
     Typography, 
     CircularProgress, 
-    Box 
+    Box, 
+    useTheme
 } from '@mui/material';
 
-// --- Cores e Ícones --- 
-const COLORS = { available: '#4CAF50', in_use: '#FFC107' };
-
-const createCustomIcon = (color) => {
-  const markerHtml = `
-    <svg viewBox="0 0 24 24" width="24" height="24" style="fill: ${color};">
-      <circle cx="12" cy="12" r="10" />
-    </svg>`;
-
-  return new L.DivIcon({
-    html: markerHtml,
-    className: 'custom-leaflet-icon',
-    iconSize: [24, 24],
-    iconAnchor: [12, 12],
-    popupAnchor: [0, -12]
-  });
-};
-
-const availableIcon = createCustomIcon(COLORS.available);
-const inUseIcon = createCustomIcon(COLORS.in_use);
-
 function Dashboard() {
+  const theme = useTheme(); // Acessa o tema
   const [keysData, setKeysData] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // --- Cores e Ícones --- 
+  const COLORS = { available: theme.palette.secondary.main, in_use: theme.palette.primary.main };
+
+  const createCustomIcon = (color) => {
+    const markerHtml = `
+      <svg viewBox="0 0 24 24" width="24" height="24" style="fill: ${color};">
+        <circle cx="12" cy="12" r="10" />
+      </svg>`;
+
+    return new L.DivIcon({
+      html: markerHtml,
+      className: 'custom-leaflet-icon',
+      iconSize: [24, 24],
+      iconAnchor: [12, 12],
+      popupAnchor: [0, -12]
+    });
+  };
+
+  const availableIcon = createCustomIcon(COLORS.available);
+  const inUseIcon = createCustomIcon(COLORS.in_use);
 
   useEffect(() => {
     const fetchKeys = async () => {
@@ -133,7 +135,7 @@ function Dashboard() {
                       <YAxis />
                       <Tooltip />
                       <Legend />
-                      <Bar dataKey="value" fill="#82ca9d" name="Nº de Chaves" />
+                      <Bar dataKey="value" fill={theme.palette.secondary.main} name="Nº de Chaves" />
                     </BarChart>
                   </ResponsiveContainer>
                 </CardContent>

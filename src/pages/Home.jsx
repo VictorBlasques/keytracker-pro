@@ -2,10 +2,32 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { otherDb } from '../firebase';
 import { collection, onSnapshot } from 'firebase/firestore';
-import { Card, Typography, Grid, Chip, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Divider, FormControl, InputLabel, Select, MenuItem, Button, TextField } from '@mui/material';
-import { VpnKey as KeyIcon, LockOpen as AvailableIcon, Lock as InUseIcon } from '@mui/icons-material';
+import {
+  Card, 
+  CardContent, 
+  CardActions, 
+  Typography, 
+  Grid, 
+  Chip, 
+  FormControl, 
+  InputLabel, 
+  Select, 
+  MenuItem, 
+  Button, 
+  TextField, 
+  Box, 
+  useTheme
+} from '@mui/material';
+import { 
+    VpnKey as KeyIcon, 
+    LockOpen as AvailableIcon, 
+    Lock as InUseIcon, 
+    LocationOn as LocationOnIcon, 
+    Update as UpdateIcon 
+} from '@mui/icons-material';
 
 function Home() {
+  const theme = useTheme();
   const [keys, setKeys] = useState([]);
   const [ufs, setUfs] = useState([]);
   const [municipios, setMunicipios] = useState([]);
@@ -42,7 +64,7 @@ function Home() {
   const handleUfChange = (event) => {
     const newUf = event.target.value;
     setSelectedUf(newUf);
-    setSelectedMunicipio(''); 
+    setSelectedMunicipio('');
     if (!newUf) {
         setMunicipios([]);
     }
@@ -69,89 +91,87 @@ function Home() {
     setMunicipios([]);
   };
 
-  const getStatusChip = (status) => {
-    if (status === 'available') {
-      return <Chip icon={<AvailableIcon />} label="Disponível" color="success" size="small" />;
+  const formatLastUpdate = (history) => {
+    if (!history || history.length === 0) {
+      return 'Nenhuma atividade registrada';
     }
-    return <Chip icon={<InUseIcon />} label="Em Uso" color="warning" size="small" />;
+    const lastEvent = history.reduce((latest, current) => {
+      return new Date(current.timestamp) > new Date(latest.timestamp) ? current : latest;
+    });
+    return new Date(lastEvent.timestamp).toLocaleString('pt-BR');
   };
 
   return (
-    <div>
-      <Typography variant="h4" gutterBottom sx={{ mb: 4 }}>
+    <Box sx={{ p: 3 }}>
+      <Typography variant="h4" gutterBottom sx={{ mb: 4, fontWeight: 'bold' }}>
         Painel de Chaves
       </Typography>
       
+      {/* --- Filtros --- */}
       <Grid container spacing={2} sx={{ mb: 4 }} alignItems="center">
         <Grid item xs={12} sm={3}>
-          <TextField 
-            fullWidth 
-            label="Buscar por Nome"
-            variant="outlined"
-            value={searchTerm}
-            onChange={e => setSearchTerm(e.target.value)}
-          />
+          <TextField fullWidth label="Buscar por Nome" variant="outlined" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
         </Grid>
         <Grid item xs={12} sm={3}>
           <FormControl fullWidth>
-            <InputLabel id="uf-select-label">UF</InputLabel>
-            <Select
-              labelId="uf-select-label"
-              value={selectedUf}
-              label="UF"
-              onChange={handleUfChange}
-            >
-              {ufs.map(uf => (
-                <MenuItem key={uf.id} value={uf.sigla}>{uf.sigla}</MenuItem>
-              ))}
+            <InputLabel>UF</InputLabel>
+            <Select value={selectedUf} label="UF" onChange={handleUfChange}>
+              {ufs.map(uf => <MenuItem key={uf.id} value={uf.sigla}>{uf.sigla}</MenuItem>)}
             </Select>
           </FormControl>
         </Grid>
         <Grid item xs={12} sm={3}>
           <FormControl fullWidth disabled={!selectedUf}>
-            <InputLabel id="municipio-select-label">Município</InputLabel>
-            <Select
-              labelId="municipio-select-label"
-              value={selectedMunicipio}
-              label="Município"
-              onChange={e => setSelectedMunicipio(e.target.value)}
-            >
-              {municipios.map(m => (
-                <MenuItem key={m.id} value={m.nome}>{m.nome}</MenuItem>
-              ))}
+            <InputLabel>Município</InputLabel>
+            <Select value={selectedMunicipio} label="Município" onChange={e => setSelectedMunicipio(e.target.value)}>
+              {municipios.map(m => <MenuItem key={m.id} value={m.nome}>{m.nome}</MenuItem>)}
             </Select>
           </FormControl>
         </Grid>
-        <Grid item xs={12} sm={3} sx={{ display: 'flex', alignItems: 'center' }}>
+        <Grid item xs={12} sm={3}>
            <Button fullWidth variant="outlined" color="secondary" onClick={handleClearFilters} sx={{ height: '56px' }}>Limpar Filtros</Button>
         </Grid>
       </Grid>
 
-      <Grid container spacing={4}>
-        <Grid item sx={{ width: '100%'}} xs={12}>
-          <Card>
-            <List sx={{ width: '100%', padding: 0 }}>
-              {filteredKeys.map((key, index) => (
-                <React.Fragment key={key.id}>
-                  <ListItem
-                    secondaryAction={getStatusChip(key.status)}
-                    disablePadding
-                  >
-                    <ListItemButton component={Link} to={`/key/${key.id}`} sx={{ padding: '12px 16px' }}>
-                      <ListItemIcon>
-                        <KeyIcon color="primary" />
-                      </ListItemIcon>
-                      <ListItemText primary={key.name} />
-                    </ListItemButton>
-                  </ListItem>
-                  {index < filteredKeys.length - 1 && <Divider component="li" />}
-                </React.Fragment>
-              ))}
-            </List>
-          </Card>
-        </Grid>
+      {/* --- Grade de Chaves --- */}
+      <Grid container spacing={3}>
+        {filteredKeys.map((key) => (
+          <Grid item key={key.id} xs={12} sm={6} md={4}>
+            <Card sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+              <CardContent sx={{ flexGrow: 1 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
+                  <Typography variant="h6" component="div" sx={{ fontWeight: 'bold' }}>
+                    {key.name}
+                  </Typography>
+                  <Chip 
+                    icon={key.status === 'available' ? <AvailableIcon /> : <InUseIcon />}
+                    label={key.status === 'available' ? 'Disponível' : 'Em Uso'}
+                    sx={{ 
+                      backgroundColor: key.status === 'available' ? theme.palette.secondary.main : theme.palette.primary.main, 
+                      color: 'white' 
+                    }}
+                    size="small"
+                  />
+                </Box>
+                <Box sx={{ display: 'flex', alignItems: 'center', color: 'text.secondary', mb: 1 }}>
+                  <LocationOnIcon sx={{ mr: 1, fontSize: '1rem' }} />
+                  <Typography variant="body2">{key.municipio}, {key.uf}</Typography>
+                </Box>
+                <Box sx={{ display: 'flex', alignItems: 'center', color: 'text.secondary' }}>
+                  <UpdateIcon sx={{ mr: 1, fontSize: '1rem' }} />
+                  <Typography variant="body2">Última atualização: {formatLastUpdate(key.history)}</Typography>
+                </Box>
+              </CardContent>
+              <CardActions sx={{ justifyContent: 'flex-end' }}>
+                <Button component={Link} to={`/key/${key.id}`} size="small" startIcon={<KeyIcon />}>
+                  Ver Detalhes
+                </Button>
+              </CardActions>
+            </Card>
+          </Grid>
+        ))}
       </Grid>
-    </div>
+    </Box>
   );
 }
 

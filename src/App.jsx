@@ -1,6 +1,6 @@
 import React from 'react';
 import { Routes, Route, Link as RouterLink, Navigate } from 'react-router-dom';
-import { AppBar, Toolbar, Typography, Button, Box } from '@mui/material';
+import { AppBar, Toolbar, Typography, Button, Box, ThemeProvider, CssBaseline } from '@mui/material';
 import { 
     Add as AddIcon, 
     ExitToApp as ExitToAppIcon,
@@ -9,18 +9,22 @@ import {
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { auth } from './firebase';
 import { signOut } from "firebase/auth";
+import theme from './theme'; // Importa o novo tema
 
 import Home from './pages/Home';
 import KeyDetails from './pages/KeyDetails';
 import Admin from './pages/Admin';
 import Login from './pages/Login';
-import Dashboard from './pages/Dashboard'; // Importa o novo componente
+import Dashboard from './pages/Dashboard';
 
 function App() {
   return (
-    <AuthProvider>
-      <MainApp />
-    </AuthProvider>
+    <ThemeProvider theme={theme}>
+      <CssBaseline /> {/* Normaliza os estilos e aplica a cor de fundo */} 
+      <AuthProvider>
+        <MainApp />
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 
@@ -33,7 +37,7 @@ function MainApp() {
 
   return (
     <div className="App">
-      <AppBar position="static" color="default">
+      <AppBar position="static">
         <Toolbar>
           <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
             <Button component={RouterLink} to="/" color="inherit">
@@ -63,7 +67,6 @@ function MainApp() {
           <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
           <Route path="/key/:id" element={<ProtectedRoute><KeyDetails /></ProtectedRoute>} />
           <Route path="/admin" element={<ProtectedRoute><Admin /></ProtectedRoute>} />
-          {/* Adiciona a nova rota para o Dashboard */}
           <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
         </Routes>
       </Box>

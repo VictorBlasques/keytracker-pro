@@ -8,9 +8,11 @@ O KeyTracker Pro é uma aplicação web moderna, desenvolvida em React, para o g
 
 ## Funcionalidades Implementadas
 
-### 1. Autenticação e Segurança
+### 1. Autenticação e Dados do Usuário
 - **Login Centralizado:** Apenas usuários existentes podem fazer login.
-- **Criação de Usuários pelo Admin:** Cadastro de novos usuários exclusivo da área de Administração (`/admin`).
+- **Cadastro Completo:** O formulário de criação de usuário na área de Administração (`/admin`) agora inclui os campos "Nome Completo", "Empresa" e "UF".
+- **Armazenamento no Firestore:** As informações adicionais do usuário são salvas em uma coleção `users` no Firestore, vinculadas pelo UID do usuário.
+- **Dados no Contexto e `sessionStorage`:** Após o login, os dados do usuário são carregados do Firestore, armazenados no `sessionStorage` e disponibilizados em toda a aplicação através do `AuthContext`.
 - **Rotas Protegidas:** Acesso restrito às páginas principais apenas para usuários autenticados.
 - **Logout:** Encerramento seguro da sessão.
 
@@ -21,9 +23,10 @@ O KeyTracker Pro é uma aplicação web moderna, desenvolvida em React, para o g
 - **Mapa de Visão Geral Amplo:** Um mapa Leaflet interativo e de grande dimensão exibe todas as chaves, com marcadores coloridos indicando o status em tempo real.
 
 ### 3. Visualização e Filtragem de Chaves
-- **Listagem e Mapa:** A página inicial exibe as chaves em uma lista e em um mapa interativo.
-- **Filtros Avançados:** Filtros por nome, estado (UF) e município.
-- **Status Visual:** Indicadores coloridos para status "Disponível" ou "Em Uso".
+- **Grade de Cards Moderna:** A página inicial (`/`) foi redesenhada para exibir as chaves em uma grade de cards responsiva e informativa.
+- **Informações Detalhadas no Card:** Cada card exibe o nome da chave, status (com ícone e cor), localização (município/UF) e a data da última atualização.
+- **Acesso Rápido:** Um botão "Ver Detalhes" em cada card permite a navegação direta para a página da chave.
+- **Filtros Avançados:** Filtros por nome, estado (UF) e município permanecem disponíveis.
 
 ### 4. Detalhes e Ações da Chave
 - **Página de Detalhes:** Visualização aprofundada com mapa, status, e histórico de movimentações.
@@ -38,13 +41,17 @@ O KeyTracker Pro é uma aplicação web moderna, desenvolvida em React, para o g
 ### 6. Gerenciamento de Chaves (Admin)
 - **Adição de Novas Chaves:** A página de administração permite o cadastro de novas chaves no sistema.
 
+### 7. Identidade Visual
+- **Tema Customizado:** A aplicação utiliza um tema customizado com uma paleta de cores roxo, azul e branco, garantindo uma identidade visual única e consistente.
+
 ---
 
 ## Plano Atual (Concluído)
 
-- **Tarefa:** Melhorar o layout da página de dashboard.
+- **Tarefa:** Melhorar a exibição das chaves na página inicial com um layout de cards mais dinâmico e informativo.
 - **Status:** Concluído.
 - **Passos Executados:**
-  1. **Reorganização do Layout:** O grid do Material-UI foi ajustado em `src/pages/Dashboard.jsx`.
-  2. **Agrupamento de Gráficos:** Os gráficos de status (pizza) e distribuição (barras) foram alinhados lado a lado na seção superior.
-  3. **Destaque ao Mapa:** A altura do mapa foi aumentada para `600px` e ele foi posicionado para ocupar toda a largura da seção inferior, otimizando a visualização.
+  1. **Redesenho para Grade de Cards:** Substituí a lista de chaves em `src/pages/Home.jsx` por uma grade de cards responsiva.
+  2. **Criação de Cards Detalhados:** Cada card agora mostra o nome, status (com cor e ícone), localização e a data da última atualização da chave.
+  3. **Funcionalidade de Data:** Adicionei uma função para formatar e exibir a data do último evento no histórico da chave.
+  4. **Botão de Ação:** Incluí um botão "Ver Detalhes" em cada card para navegação rápida.

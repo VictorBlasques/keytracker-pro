@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { auth, otherDb } from '../firebase';
 import { createUserWithEmailAndPassword } from "firebase/auth";
-import { collection, addDoc } from "firebase/firestore";
+import { collection, addDoc, doc, setDoc } from "firebase/firestore"; // Importa setDoc e doc
 import { 
     TextField, 
     Button, 
@@ -21,63 +21,64 @@ import {
 import { AddLocation as AddLocationIcon, PersonAdd as PersonAddIcon, MyLocation as MyLocationIcon } from '@mui/icons-material';
 
 function Admin() {
-  const navigate = useNavigate();
   // State para Adicionar Chave
   const [name, setName] = useState('');
   const [lat, setLat] = useState('');
   const [lng, setLng] = useState('');
-  const [ufs, setUfs] = useState([]);
-  const [municipios, setMunicipios] = useState([]);
-  const [selectedUf, setSelectedUf] = useState('');
-  const [selectedMunicipio, setSelectedMunicipio] = useState('');
+  const [keyUfs, setKeyUfs] = useState([]);
+  const [keyMunicipios, setKeyMunicipios] = useState([]);
+  const [keySelectedUf, setKeySelectedUf] = useState('');
+  const [keySelectedMunicipio, setKeySelectedMunicipio] = useState('');
 
   // State para Cadastrar Usuário
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [userName, setUserName] = useState('');
+  const [userCompany, setUserCompany] = useState('');
+  const [userUf, setUserUf] = useState('');
   const [userError, setUserError] = useState('');
   const [userSuccess, setUserSuccess] = useState('');
 
   useEffect(() => {
     fetch('https://servicodados.ibge.gov.br/api/v1/localidades/estados')
       .then(response => response.json())
-      .then(data => setUfs(data.sort((a, b) => a.sigla.localeCompare(b.sigla))));
+      .then(data => setKeyUfs(data.sort((a, b) => a.sigla.localeCompare(b.sigla))));
   }, []);
 
   useEffect(() => {
-    if (selectedUf) {
-      fetch(`https://servicodados.ibge.gov.br/api/v1/localidades/estados/${selectedUf}/municipios`)
+    if (keySelectedUf) {
+      fetch(`https://servicodados.ibge.gov.br/api/v1/localidades/estados/${keySelectedUf}/municipios`)
         .then(response => response.json())
-        .then(data => setMunicipios(data));
+        .then(data => setKeyMunicipios(data));
     }
-  }, [selectedUf]);
+  }, [keySelectedUf]);
   
-  const handleUfChange = (event) => {
+  const handleKeyUfChange = (event) => {
     const newUf = event.target.value;
-    setSelectedUf(newUf);
-    setSelectedMunicipio(''); 
+    setKeySelectedUf(newUf);
+    setKeySelectedMunicipio(''); 
     if (!newUf) {
-        setMunicipios([]);
+        setKeyMunicipios([]);
     }
   };
 
   const handleAddKey = async () => {
-    if (name && lat && lng && selectedUf && selectedMunicipio) {
+    if (name && lat && lng && keySelectedUf && keySelectedMunicipio) {
       try {
         await addDoc(collection(otherDb, "keys"), {
           name,
           location: { lat: parseFloat(lat), lng: parseFloat(lng) },
           storageLocation: { lat: parseFloat(lat), lng: parseFloat(lng) },
           status: 'available',
-          uf: selectedUf,
-          municipio: selectedMunicipio,
+          uf: keySelectedUf,
+          municipio: keySelectedMunicipio,
           history: [],
         });
-        // Limpa os campos após adicionar para evitar re-submissão acidental
         setName('');
         setLat('');
         setLng('');
-        setSelectedUf('');
-        setSelectedMunicipio('');
+        setKeySelectedUf('');
+        setKeySelectedMunicipio('');
         alert('Chave adicionada com sucesso!');
       } catch (error) {
         console.error("Error adding document: ", error);
@@ -97,15 +98,28 @@ function Admin() {
   const handleCreateUser = async () => {
     setUserError('');
     setUserSuccess('');
-    if (!email || !password) {
-      setUserError("Email e senha são obrigatórios.");
+    if (!email || !password || !userName || !userCompany || !userUf) {
+      setUserError("Todos os campos para criar o usuário são obrigatórios.");
       return;
     }
     try {
-      await createUserWithEmailAndPassword(auth, email, password);
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+
+      // Salva os dados adicionais no Firestore
+      await setDoc(doc(otherDb, "users", user.uid), {
+        name: userName,
+        company: userCompany,
+        uf: userUf,
+        email: user.email
+      });
+
       setUserSuccess(`Usuário ${email} criado com sucesso!`);
-      setEmail(''); // Limpa o campo de email
-      setPassword(''); // Limpa o campo de senha
+      setEmail('');
+      setPassword('');
+      setUserName('');
+      setUserCompany('');
+      setUserUf('');
     } catch (err) {
       if (err.code === 'auth/email-already-in-use') {
         setUserError("Este endereço de email já está em uso.");
@@ -132,16 +146,16 @@ function Admin() {
               <Grid item xs={12} sm={6}>
                 <FormControl fullWidth>
                   <InputLabel>UF</InputLabel>
-                  <Select value={selectedUf} label="UF" onChange={handleUfChange}>
-                    {ufs.map(uf => <MenuItem key={uf.id} value={uf.sigla}>{uf.sigla}</MenuItem>)}
+                  <Select value={keySelectedUf} label="UF" onChange={handleKeyUfChange}>
+                    {keyUfs.map(uf => <MenuItem key={uf.id} value={uf.sigla}>{uf.sigla}</MenuItem>)}
                   </Select>
                 </FormControl>
               </Grid>
               <Grid item xs={12} sm={6}>
-                <FormControl fullWidth disabled={!selectedUf}>
+                <FormControl fullWidth disabled={!keySelectedUf}>
                   <InputLabel>Município</InputLabel>
-                  <Select value={selectedMunicipio} label="Município" onChange={e => setSelectedMunicipio(e.target.value)}>
-                    {municipios.map(m => <MenuItem key={m.id} value={m.nome}>{m.nome}</MenuItem>)}
+                  <Select value={keySelectedMunicipio} label="Município" onChange={e => setKeySelectedMunicipio(e.target.value)}>
+                    {keyMunicipios.map(m => <MenuItem key={m.id} value={m.nome}>{m.nome}</MenuItem>)}
                   </Select>
                 </FormControl>
               </Grid>
@@ -171,6 +185,14 @@ function Admin() {
           {userError && <Alert severity="error" sx={{ mb: 2 }}>{userError}</Alert>}
           {userSuccess && <Alert severity="success" sx={{ mb: 2 }}>{userSuccess}</Alert>}
           <Box component="form" noValidate autoComplete="off">
+            <TextField label="Nome Completo" fullWidth value={userName} onChange={(e) => setUserName(e.target.value)} sx={{ mb: 2 }} />
+            <TextField label="Empresa" fullWidth value={userCompany} onChange={(e) => setUserCompany(e.target.value)} sx={{ mb: 2 }} />
+             <FormControl fullWidth sx={{ mb: 2 }}>
+                <InputLabel>UF</InputLabel>
+                <Select value={userUf} label="UF" onChange={(e) => setUserUf(e.target.value)}>
+                    {keyUfs.map(uf => <MenuItem key={uf.id} value={uf.sigla}>{uf.sigla}</MenuItem>)}
+                </Select>
+            </FormControl>
             <TextField label="Email do Novo Usuário" type="email" fullWidth value={email} onChange={(e) => setEmail(e.target.value)} sx={{ mb: 2 }} />
             <TextField label="Senha Provisória" type="password" fullWidth value={password} onChange={(e) => setPassword(e.target.value)} sx={{ mb: 3 }} />
             <Button variant="contained" color="secondary" onClick={handleCreateUser} startIcon={<PersonAddIcon />}>

@@ -1,81 +1,44 @@
 import { createTheme } from '@mui/material/styles';
 
+// Definição da nova paleta de cores
 const theme = createTheme({
   palette: {
-    mode: 'light',
     primary: {
-      main: '#007AFF', // Um azul moderno e acessível
+      main: '#673ab7', // Roxo principal
     },
     secondary: {
-      main: '#6c757d', // Cinza para ações secundárias
+      main: '#2196f3', // Azul secundário
     },
     background: {
-      default: '#f8f9fa', // Fundo levemente acinzentado
-      paper: '#ffffff',   // Fundo dos cards e menus
+      default: '#f4f6f8', // Um branco levemente acinzentado para o fundo
+      paper: '#ffffff',   // Branco puro para superfícies como cards
     },
     text: {
-      primary: '#212529',
-      secondary: '#6c757d',
+      primary: '#333333',
+      secondary: '#555555',
     },
   },
   typography: {
-    fontFamily: '"Inter", "Helvetica", "Arial", sans-serif',
+    fontFamily: '"Roboto", "Helvetica", "Arial", sans-serif',
     h4: {
-      fontWeight: 600,
-      fontSize: '1.75rem',
+        fontWeight: 700,
     },
     h5: {
-      fontWeight: 600,
-      fontSize: '1.25rem',
+        fontWeight: 600,
     },
     h6: {
-      fontWeight: 600,
-      fontSize: '1.1rem',
-    },
+        fontWeight: 600,
+    }
   },
   components: {
-    MuiCard: {
-      styleOverrides: {
-        root: {
-          borderRadius: '12px',
-          boxShadow: '0 4px 20px rgba(0,0,0,0.05)', // Sombra muito mais sutil
-          backgroundColor: '#ffffff',
-        },
-      },
-    },
-    MuiButton: {
-      styleOverrides: {
-        root: {
-          borderRadius: '8px',
-          textTransform: 'none',
-          fontWeight: '600',
-        },
-        containedPrimary: {
-          boxShadow: 'none',
-          '&:hover': {
-            boxShadow: 'none',
-          },
-        },
-      },
-    },
     MuiAppBar: {
-      styleOverrides: {
-        root: {
-          boxShadow: 'none',
-          backgroundColor: '#ffffff',
-          borderBottom: '1px solid #e0e0e0',
-        },
-      },
-    },
-     MuiSelect: {
         styleOverrides: {
             root: {
-                color: '#212529',
-                '.MuiSvgIcon-root': { color: '#212529' }
+                backgroundColor: '#673ab7', // Garante que a AppBar use a cor primária
             }
         }
     }
-  },
+  }
 });
 
 export default theme;
