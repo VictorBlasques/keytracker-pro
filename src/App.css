@@ -13,3 +13,9 @@ body, html, #root {
   min-height: 100vh;
   /* O fundo agora é controlado pelo tema através do CssBaseline */
 }
+
+/* --- Estilos para Ícones Customizados do Leaflet --- */
+.custom-leaflet-icon {
+  background: none;
+  border: none;
+}
