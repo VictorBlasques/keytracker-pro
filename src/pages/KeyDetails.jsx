@@ -137,16 +137,9 @@ function KeyDetails() {
               p: 3,
             }}
           >
-            {/* Key Info Card */}
             <Paper
               elevation={2}
-              sx={{
-                p: 2,
-                borderRadius: '12px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 2,
-              }}
+              sx={{ p: 2, borderRadius: '12px', display: 'flex', alignItems: 'center', gap: 2 }}
             >
               <KeyIcon color="primary" sx={{ fontSize: 40 }} />
               <Box>
@@ -159,19 +152,9 @@ function KeyDetails() {
               </Box>
             </Paper>
 
-            {/* Actions Card */}
-            <Paper
-              elevation={2}
-              sx={{ p: 2, borderRadius: '12px' }}
-            >
+            <Paper elevation={2} sx={{ p: 2, borderRadius: '12px' }}>
               <Typography variant="h6" gutterBottom fontWeight="bold">Actions</Typography>
-              <Box
-                sx={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 1.5,
-                }}
-              >
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
                 {key.status === 'available' ? (
                   <Button
                     variant="contained"
@@ -206,18 +189,7 @@ function KeyDetails() {
               </Box>
             </Paper>
 
-            {/* History Card */}
-            <Paper
-              elevation={2}
-              sx={{
-                p: 2,
-                borderRadius: '12px',
-                flexGrow: 1,
-                display: 'flex',
-                flexDirection: 'column',
-                minHeight: 0
-              }}
-            >
+            <Paper elevation={2} sx={{ p: 2, borderRadius: '12px', flexGrow: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
               <Typography variant="h6" gutterBottom fontWeight="bold">History</Typography>
               <Divider sx={{ mb: 1 }}/>
               <Box sx={{ overflowY: 'auto', flexGrow: 1 }}>
@@ -246,9 +218,16 @@ function KeyDetails() {
           </Grid>
         </Grid>
       </Container>
-      
-      {/* O objeto key é passado diretamente para a prop aichat_context */}
-      {key && <Chatbot isOpen={isChatbotOpen} onClose={toggleChatbot} aichat_context={key} />}
+
+      {/* O Chatbot só é renderizado se estiver aberto e a chave existir */}
+      {isChatbotOpen && key && (
+        <Chatbot 
+          isOpen={isChatbotOpen} 
+          onClose={toggleChatbot} 
+          aichat_context={{...key, history: key.history || []}} 
+        />
+      )}
+
       <Fab
         color="primary"
         aria-label="chat"
@@ -259,6 +238,9 @@ function KeyDetails() {
           right: 20,
           zIndex: 1000,
         }}
+        // O botão é desabilitado até que a chave e seu histórico estejam carregados.
+        // Isso previne a abertura do chat com dados incompletos.
+        disabled={!key || typeof key.history === 'undefined'}
       >
         <ChatIcon />
       </Fab>

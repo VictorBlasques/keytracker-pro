@@ -2,11 +2,9 @@ const useChatbot = () => {
   const getResponse = async (input, context) => {
     const url = 'https://us-central1-seguranca-patrimonial-385514.cloudfunctions.net/keysTrackerGemini';
 
-    // O corpo da requisição agora envia apenas o texto e o id da chave,
-    // conforme a especificação do backend.
     const requestBody = {
       texto: input,
-      id: context?.id, 
+      dadosChave: context,
     };
 
     try {
@@ -21,16 +19,19 @@ const useChatbot = () => {
       if (!response.ok) {
         const errorText = await response.text();
         console.error(`A requisição para a IA falhou: ${response.status} - ${errorText}`);
-        return "Desculpe, estou com problemas para me conectar ao cérebro da nossa IA. Por favor, tente novamente mais tarde.";
+        // Retorna uma mensagem de erro clara para o componente de UI
+        return "Desculpe, estou com problemas para me conectar ao cérebro da nossa IA.";
       }
 
       const data = await response.json();
 
-      return data?.resposta || "Não recebi uma resposta válida da IA.";
+      // Retorna APENAS a resposta da IA. Se a chave 'resposta' não existir, retornará undefined.
+      // Isso permite que o componente de UI lide com o caso de uma resposta vazia.
+      return data?.resposta;
 
     } catch (error) {
       console.error("Erro crítico ao chamar a IA do chatbot:", error);
-      return "Ocorreu um erro crítico ao tentar obter uma resposta. Por favor, verifique o console para mais detalhes.";
+      return "Ocorreu um erro crítico ao tentar obter uma resposta.";
     }
   };
 
