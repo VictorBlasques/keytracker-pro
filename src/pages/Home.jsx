@@ -3,27 +3,29 @@ import { Link } from 'react-router-dom';
 import { otherDb } from '../firebase';
 import { collection, onSnapshot } from 'firebase/firestore';
 import {
-  Card, 
-  CardContent, 
-  CardActions, 
-  Typography, 
-  Grid, 
-  Chip, 
-  FormControl, 
-  InputLabel, 
-  Select, 
-  MenuItem, 
-  Button, 
-  TextField, 
-  Box, 
-  useTheme
+    Typography, 
+    Grid, 
+    Chip, 
+    FormControl, 
+    InputLabel, 
+    Select, 
+    MenuItem, 
+    Button, 
+    TextField, 
+    Box, 
+    useTheme,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TableRow,
+    Paper
 } from '@mui/material';
 import { 
     VpnKey as KeyIcon, 
     LockOpen as AvailableIcon, 
-    Lock as InUseIcon, 
-    LocationOn as LocationOnIcon, 
-    Update as UpdateIcon 
+    Lock as InUseIcon
 } from '@mui/icons-material';
 
 function Home() {
@@ -93,7 +95,7 @@ function Home() {
 
   const formatLastUpdate = (history) => {
     if (!history || history.length === 0) {
-      return 'Nenhuma atividade registrada';
+      return 'N/A';
     }
     const lastEvent = history.reduce((latest, current) => {
       return new Date(current.timestamp) > new Date(latest.timestamp) ? current : latest;
@@ -109,7 +111,7 @@ function Home() {
       
       {/* --- Filtros --- */}
       <Grid container spacing={2} sx={{ mb: 4 }} alignItems="center">
-        <Grid item xs={12} sm={3}>
+         <Grid item xs={12} sm={3}>
           <TextField fullWidth label="Buscar por Nome" variant="outlined" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
         </Grid>
         <Grid item xs={12} sm={3}>
@@ -133,44 +135,47 @@ function Home() {
         </Grid>
       </Grid>
 
-      {/* --- Grade de Chaves --- */}
-      <Grid container spacing={3}>
-        {filteredKeys.map((key) => (
-          <Grid item key={key.id} xs={12} sm={6} md={4}>
-            <Card sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-              <CardContent sx={{ flexGrow: 1 }}>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
-                  <Typography variant="h6" component="div" sx={{ fontWeight: 'bold' }}>
-                    {key.name}
-                  </Typography>
+      {/* --- Tabela de Chaves --- */}
+      <TableContainer component={Paper}>
+        <Table sx={{ minWidth: 650 }} aria-label="tabela de chaves">
+          <TableHead>
+            <TableRow>
+              <TableCell sx={{ fontWeight: 'bold' }}>Nome da Chave</TableCell>
+              <TableCell sx={{ fontWeight: 'bold' }}>Status</TableCell>
+              <TableCell sx={{ fontWeight: 'bold' }}>Localização</TableCell>
+              <TableCell sx={{ fontWeight: 'bold' }}>Última Atualização</TableCell>
+              <TableCell sx={{ fontWeight: 'bold' }}>Ações</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {filteredKeys.map((key) => (
+              <TableRow key={key.id} sx={{ '&:last-child td, &:last-child th': { border: 0 } }}>
+                <TableCell component="th" scope="row">
+                  {key.name}
+                </TableCell>
+                <TableCell>
                   <Chip 
                     icon={key.status === 'available' ? <AvailableIcon /> : <InUseIcon />}
                     label={key.status === 'available' ? 'Disponível' : 'Em Uso'}
                     sx={{ 
-                      backgroundColor: key.status === 'available' ? theme.palette.secondary.main : theme.palette.primary.main, 
+                      backgroundColor: key.status === 'available' ? theme.palette.success.main : theme.palette.warning.main, 
                       color: 'white' 
                     }}
                     size="small"
                   />
-                </Box>
-                <Box sx={{ display: 'flex', alignItems: 'center', color: 'text.secondary', mb: 1 }}>
-                  <LocationOnIcon sx={{ mr: 1, fontSize: '1rem' }} />
-                  <Typography variant="body2">{key.municipio}, {key.uf}</Typography>
-                </Box>
-                <Box sx={{ display: 'flex', alignItems: 'center', color: 'text.secondary' }}>
-                  <UpdateIcon sx={{ mr: 1, fontSize: '1rem' }} />
-                  <Typography variant="body2">Última atualização: {formatLastUpdate(key.history)}</Typography>
-                </Box>
-              </CardContent>
-              <CardActions sx={{ justifyContent: 'flex-end' }}>
-                <Button component={Link} to={`/key/${key.id}`} size="small" startIcon={<KeyIcon />}>
-                  Ver Detalhes
-                </Button>
-              </CardActions>
-            </Card>
-          </Grid>
-        ))}
-      </Grid>
+                </TableCell>
+                <TableCell>{key.municipio}, {key.uf}</TableCell>
+                <TableCell>{formatLastUpdate(key.history)}</TableCell>
+                <TableCell>
+                  <Button component={Link} to={`/key/${key.id}`} variant="contained" size="small" startIcon={<KeyIcon />}>
+                    Ver Detalhes
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
     </Box>
   );
 }
