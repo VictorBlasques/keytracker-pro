@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { otherDb } from '../firebase';
+import { otherDb } from '../firebase'; // <-- CAMINHO CORRIGIDO
 import { collection, onSnapshot } from 'firebase/firestore';
 import {
     Typography, 

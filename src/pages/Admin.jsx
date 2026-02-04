@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { auth, otherDb } from '../firebase';
+import { auth, otherDb } from '../firebase'; // <-- CAMINHO CORRIGIDO
 import { createUserWithEmailAndPassword } from "firebase/auth";
-import { collection, addDoc, doc, setDoc } from "firebase/firestore"; // Importa setDoc e doc
+import { collection, addDoc, doc, setDoc } from "firebase/firestore"; 
 import { 
     TextField, 
     Button, 

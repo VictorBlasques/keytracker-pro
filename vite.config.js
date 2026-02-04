@@ -7,4 +7,9 @@ export default defineConfig({
   optimizeDeps: {
     include: ['marked'],
   },
+  server: {
+    hmr: {
+      clientPort: 443,
+    }
+  }
 })

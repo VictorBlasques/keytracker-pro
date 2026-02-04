@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { signInWithEmailAndPassword } from "firebase/auth";
-import { auth } from '../firebase';
+import { auth } from '../firebase'; // <-- CAMINHO CORRIGIDO
 import { Container, Card, CardContent, Typography, TextField, Button, Box, Alert } from '@mui/material';
 
 function Login() {
@@ -38,7 +38,7 @@ function Login() {
       <Card elevation={4}>
         <CardContent sx={{ p: 4 }}>
           <Typography variant="h4" component="h1" sx={{ mb: 4, textAlign: 'center', fontWeight: 'bold' }}>
-            KeyTracker
+            KeyTracker Pro
           </Typography>
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
           <Box 

@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { otherDb } from '../firebase';
+import { otherDb } from '../firebase'; // <-- CAMINHO CORRIGIDO
 import { doc, onSnapshot, updateDoc, arrayUnion } from 'firebase/firestore';
 import {
   Button,
   Typography,
   List,
-  ListItem,
   ListItemIcon,
   ListItemText,
   Divider,
@@ -16,33 +15,28 @@ import {
   Box,
   Paper,
   Chip,
-  Fab,
+  Alert,
+  Stack // <-- IMPORT ADICIONADO
 } from '@mui/material';
 import haversine from 'haversine-distance';
 import {
   VpnKey as KeyIcon,
-  GpsFixed as LocationIcon,
+  LocationOn as LocationIcon,
   History as HistoryIcon,
   PlayCircleOutline as UseIcon,
   CheckCircleOutline as ReturnIcon,
   ExitToApp as WithdrawIcon,
-  Chat as ChatIcon,
 } from '@mui/icons-material';
 import Map from '../components/Map';
-import Chatbot from '../components/Chatbot';
-import '../styles/Chatbot.css';
+import ReportProblemModal from '../components/ReportProblemModal';
 
 function KeyDetails() {
   const { id } = useParams();
   const [key, setKey] = useState(null);
   const [userLocation, setUserLocation] = useState(null);
-  const [canWithdraw, setCanWithdraw] = useState(false);
+  const [isAtStorageLocation, setIsAtStorageLocation] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [isChatbotOpen, setChatbotOpen] = useState(false);
-
-  const toggleChatbot = () => {
-    setChatbotOpen(!isChatbotOpen);
-  };
+  const [isReportModalOpen, setReportModalOpen] = useState(false);
 
   useEffect(() => {
     const keyDocRef = doc(otherDb, 'keys', id);
@@ -56,39 +50,70 @@ function KeyDetails() {
   }, [id]);
 
   useEffect(() => {
-    if (key) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const { latitude, longitude } = position.coords;
-          const currentLocation = { lat: latitude, lng: longitude };
-          setUserLocation(currentLocation);
-          if (key.storageLocation) {
-            const distance = haversine(currentLocation, key.storageLocation);
-            setCanWithdraw(distance <= 50);
-          }
-        },
-        () => alert('Could not get your location.')
-      );
+    if (key && key.storageLocation) {
+        const watchId = navigator.geolocation.watchPosition(
+            (position) => {
+              const { latitude, longitude } = position.coords;
+              const currentLocation = { lat: latitude, lng: longitude };
+              setUserLocation(currentLocation);
+              const distance = haversine(currentLocation, key.storageLocation);
+              setIsAtStorageLocation(distance <= 50); 
+            },
+            () => { /* Ignore GPS errors */ },
+            { enableHighAccuracy: true, timeout: 20000, maximumAge: 1000 }
+          );
+      
+          return () => navigator.geolocation.clearWatch(watchId);
     }
   }, [key]);
 
+  const handleReturnSubmit = async (problems) => {
+    const keyDocRef = doc(otherDb, 'keys', id);
+    const newHistoryEntry = {
+        action: 'return',
+        timestamp: new Date().toLocaleString(),
+        location: key.storageLocation,
+        report: problems.length > 0 ? problems.join(', ') : 'Nenhuma ocorrência'
+    };
+    try {
+        await updateDoc(keyDocRef, {
+            isWithUser: false,
+            location: key.storageLocation, 
+            history: arrayUnion(newHistoryEntry)
+        });
+    } catch (error) {
+        console.error('Error returning key: ', error);
+    }
+    setReportModalOpen(false);
+  };
+
   const handleAction = async (action) => {
     if (!userLocation) {
-      alert('Waiting for GPS location.');
+      alert('Aguarde a localização do GPS.');
       return;
     }
+
+    if (action === 'return') {
+        setReportModalOpen(true);
+        return;
+    }
+
     const keyDocRef = doc(otherDb, 'keys', id);
+    let updateData = {};
     const newHistoryEntry = {
       action,
       timestamp: new Date().toLocaleString(),
       location: userLocation,
     };
+
+    if (action === 'withdraw') {
+        updateData = { isWithUser: true, location: userLocation, history: arrayUnion(newHistoryEntry) };
+    } else if (action === 'use') {
+        updateData = { location: userLocation, history: arrayUnion(newHistoryEntry) };
+    }
+
     try {
-      await updateDoc(keyDocRef, {
-        status: action === 'return' ? 'available' : 'in_use',
-        location: userLocation,
-        history: arrayUnion(newHistoryEntry),
-      });
+      await updateDoc(keyDocRef, updateData);
     } catch (error) {
       console.error('Error updating document: ', error);
     }
@@ -96,154 +121,99 @@ function KeyDetails() {
 
   if (loading) {
     return (
-      <Container
-        sx={{
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          height: '80vh',
-        }}
-      >
+      <Container sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '80vh' }}>
         <CircularProgress />
       </Container>
     );
   }
 
   if (!key) {
-    return <Typography>Key not found</Typography>;
+    return <Typography>Chave não encontrada</Typography>;
   }
 
   return (
     <>
-      <Container
-        maxWidth={false}
-        sx={{ height: 'calc(100vh - 64px)', display: 'flex', p: 0 }}
-      >
-        <Grid container sx={{ flexGrow: 1 }}>
-          <Grid item xs={12} md={7} sx={{ height: '100%' }}>
-            {key && <Map keys={[key]} />}
+      <Container maxWidth="xl" sx={{p: { xs: 0, sm: 2 } }}>
+        <Grid container spacing={{xs: 2, md: 3}}>
+          {/* Coluna do Mapa */}
+          <Grid item xs={12} md={7}>
+            <Paper elevation={3} sx={{ height: {xs: '40vh', md: 'calc(100vh - 120px)'}, width: '100%', borderRadius: {xs: 0, sm: 3}, overflow: 'hidden'}}>
+                {key && <Map keys={[key]} />}
+            </Paper>
           </Grid>
-          <Grid
-            item
-            xs={12}
-            md={5}
-            sx={{
-              display: 'flex',
-              width: '100%',
-              flexDirection: 'column',
-              backgroundColor: '#f4f6f8',
-              gap: 3,
-              overflowY: 'auto',
-              p: 3,
-            }}
-          >
-            <Paper
-              elevation={2}
-              sx={{ p: 2, borderRadius: '12px', display: 'flex', alignItems: 'center', gap: 2 }}
-            >
-              <KeyIcon color="primary" sx={{ fontSize: 40 }} />
-              <Box>
-                <Typography variant="h5" fontWeight="bold">{key.name}</Typography>
-                <Chip
-                  label={key.status.replace('_', ' ').toUpperCase()}
-                  color={key.status === 'available' ? 'success' : 'warning'}
-                  size="small"
-                />
-              </Box>
-            </Paper>
+          
+          {/* Coluna de Detalhes */}
+          <Grid item xs={12} md={5}>
+            <Stack spacing={2.5}>
+              <Paper elevation={2} sx={{ p: 2, borderRadius: '12px', display: 'flex', alignItems: 'center', gap: 2 }}>
+                <KeyIcon color="primary" sx={{ fontSize: 40 }} />
+                <Box>
+                  <Typography variant="h5" fontWeight="bold">{key.name}</Typography>
+                  <Chip
+                    label={key.isWithUser ? 'EM USO' : 'DISPONÍVEL'}
+                    color={key.isWithUser ? 'warning' : 'success'}
+                    size="small"
+                  />
+                </Box>
+              </Paper>
 
-            <Paper elevation={2} sx={{ p: 2, borderRadius: '12px' }}>
-              <Typography variant="h6" gutterBottom fontWeight="bold">Actions</Typography>
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                {key.status === 'available' ? (
-                  <Button
-                    variant="contained"
-                    startIcon={<WithdrawIcon />}
-                    onClick={() => handleAction('withdraw')}
-                    disabled={!canWithdraw}
-                    fullWidth
-                  >
-                    Withdraw Key
-                  </Button>
-                ) : (
-                  <>
-                    <Button
-                      variant="contained"
-                      startIcon={<UseIcon />}
-                      onClick={() => handleAction('use')}
-                      fullWidth
-                    >
-                      Register Use
-                    </Button>
-                    <Button
-                      variant="contained"
-                      color="secondary"
-                      startIcon={<ReturnIcon />}
-                      onClick={() => handleAction('return')}
-                      fullWidth
-                    >
-                      Return Key
-                    </Button>
-                  </>
-                )}
-              </Box>
-            </Paper>
-
-            <Paper elevation={2} sx={{ p: 2, borderRadius: '12px', flexGrow: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-              <Typography variant="h6" gutterBottom fontWeight="bold">History</Typography>
-              <Divider sx={{ mb: 1 }}/>
-              <Box sx={{ overflowY: 'auto', flexGrow: 1 }}>
-                <List disablePadding>
-                  {key.history && key.history.length > 0 ? (
-                    key.history
-                      .slice()
-                      .reverse()
-                      .map((item, index) => (
-                        <ListItem key={index} divider>
-                          <ListItemIcon>
-                            <LocationIcon color="primary" />
-                          </ListItemIcon>
-                          <ListItemText
-                            primary={item.action.toUpperCase()}
-                            secondary={item.timestamp}
-                          />
-                        </ListItem>
-                      ))
+              <Paper elevation={2} sx={{ p: 2, borderRadius: '12px' }}>
+                <Typography variant="h6" gutterBottom fontWeight="bold">Ações</Typography>
+                <Stack spacing={1.5}>
+                  {!key.isWithUser ? (
+                      <>
+                          <Button variant="contained" startIcon={<WithdrawIcon />} onClick={() => handleAction('withdraw')} disabled={!isAtStorageLocation} fullWidth>
+                              Retirar Chave
+                          </Button>
+                          {!isAtStorageLocation && <Alert severity="warning" size="small">Aproxime-se do local de armazenamento para retirar.</Alert>}
+                      </>
                   ) : (
-                    <Typography sx={{ textAlign: 'center', mt: 2, color: 'text.secondary' }}>No history yet.</Typography>
+                    <>
+                      <Button variant="contained" startIcon={<UseIcon />} onClick={() => handleAction('use')} fullWidth>
+                        Registrar Uso
+                      </Button>
+                      <Button variant="contained" color="secondary" startIcon={<ReturnIcon />} onClick={() => handleAction('return')} disabled={!isAtStorageLocation} fullWidth>
+                        Devolver Chave
+                      </Button>
+                      {!isAtStorageLocation && <Alert severity="warning" size="small">Aproxime-se do local de armazenamento para devolver.</Alert>}
+                    </>
                   )}
-                </List>
-              </Box>
-            </Paper>
+                </Stack>
+              </Paper>
+
+              <Paper elevation={2} sx={{ p: 2, borderRadius: '12px'}}>
+                <Typography variant="h6" gutterBottom fontWeight="bold">Histórico</Typography>
+                <Divider sx={{ mb: 1 }}/>
+                <Box sx={{ maxHeight: '300px', overflowY: 'auto' }}>
+                  <List disablePadding>
+                    {key.history && key.history.length > 0 ? (
+                      key.history.slice().reverse().map((item, index) => (
+                          <ListItem key={index} divider>
+                            <ListItemIcon><LocationIcon color="primary" /></ListItemIcon>
+                            <ListItemText
+                              primary={item.action.toUpperCase()}
+                              secondary={item.timestamp}
+                              primaryTypographyProps={{ fontWeight: 'bold' }}
+                            />
+                             {item.report && <Chip label={`Relato: ${item.report}`} color="error" size="small" />} 
+                          </ListItem>
+                        ))
+                    ) : (
+                      <Typography sx={{ textAlign: 'center', mt: 2, color: 'text.secondary' }}>Nenhum histórico encontrado.</Typography>
+                    )}
+                  </List>
+                </Box>
+              </Paper>
+            </Stack>
           </Grid>
         </Grid>
       </Container>
-
-      {/* O Chatbot só é renderizado se estiver aberto e a chave existir */}
-      {isChatbotOpen && key && (
-        <Chatbot 
-          isOpen={isChatbotOpen} 
-          onClose={toggleChatbot} 
-          aichat_context={{...key, history: key.history || []}} 
-        />
-      )}
-
-      <Fab
-        color="primary"
-        aria-label="chat"
-        onClick={toggleChatbot}
-        sx={{
-          position: 'fixed',
-          bottom: 20,
-          right: 20,
-          zIndex: 1000,
-        }}
-        // O botão é desabilitado até que a chave e seu histórico estejam carregados.
-        // Isso previne a abertura do chat com dados incompletos.
-        disabled={!key || typeof key.history === 'undefined'}
-      >
-        <ChatIcon />
-      </Fab>
+      
+      <ReportProblemModal 
+        open={isReportModalOpen} 
+        handleClose={() => setReportModalOpen(false)} 
+        handleSubmit={handleReturnSubmit}
+      />
     </>
   );
 }
