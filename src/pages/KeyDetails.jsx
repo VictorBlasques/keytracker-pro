@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { otherDb } from '../firebase'; // <-- CAMINHO CORRIGIDO
+import { otherDb } from '../firebase';
 import { doc, onSnapshot, updateDoc, arrayUnion } from 'firebase/firestore';
 import {
   Button,
   Typography,
   List,
+  ListItem,
   ListItemIcon,
   ListItemText,
   Divider,
@@ -16,7 +17,8 @@ import {
   Paper,
   Chip,
   Alert,
-  Stack // <-- IMPORT ADICIONADO
+  Stack,
+  Tooltip
 } from '@mui/material';
 import haversine from 'haversine-distance';
 import {
@@ -26,6 +28,11 @@ import {
   PlayCircleOutline as UseIcon,
   CheckCircleOutline as ReturnIcon,
   ExitToApp as WithdrawIcon,
+  Fingerprint as FingerprintIcon,
+  Description as DescriptionIcon,
+  Person as PersonIcon,
+  Business as BusinessIcon,
+  Report as ReportIcon
 } from '@mui/icons-material';
 import Map from '../components/Map';
 import ReportProblemModal from '../components/ReportProblemModal';
@@ -37,6 +44,9 @@ function KeyDetails() {
   const [isAtStorageLocation, setIsAtStorageLocation] = useState(false);
   const [loading, setLoading] = useState(true);
   const [isReportModalOpen, setReportModalOpen] = useState(false);
+
+  // Mock user - replace with your auth context
+  const currentUser = { name: "Admin User" };
 
   useEffect(() => {
     const keyDocRef = doc(otherDb, 'keys', id);
@@ -70,16 +80,18 @@ function KeyDetails() {
   const handleReturnSubmit = async (problems) => {
     const keyDocRef = doc(otherDb, 'keys', id);
     const newHistoryEntry = {
-        action: 'return',
-        timestamp: new Date().toLocaleString(),
+        action: 'Devolução',
+        timestamp: new Date().toLocaleString('pt-BR'),
         location: key.storageLocation,
+        user: currentUser.name,
         report: problems.length > 0 ? problems.join(', ') : 'Nenhuma ocorrência'
     };
     try {
         await updateDoc(keyDocRef, {
             isWithUser: false,
             location: key.storageLocation, 
-            history: arrayUnion(newHistoryEntry)
+            history: arrayUnion(newHistoryEntry),
+            lastUsedBy: null,
         });
     } catch (error) {
         console.error('Error returning key: ', error);
@@ -88,8 +100,8 @@ function KeyDetails() {
   };
 
   const handleAction = async (action) => {
-    if (!userLocation) {
-      alert('Aguarde a localização do GPS.');
+    if (!userLocation && action !== 'return') {
+      alert('Aguarde a localização do GPS ser estabelecida para registrar uma ação.');
       return;
     }
 
@@ -101,13 +113,14 @@ function KeyDetails() {
     const keyDocRef = doc(otherDb, 'keys', id);
     let updateData = {};
     const newHistoryEntry = {
-      action,
-      timestamp: new Date().toLocaleString(),
+      action: action === 'withdraw' ? 'Retirada' : 'Uso em Campo',
+      timestamp: new Date().toLocaleString('pt-BR'),
       location: userLocation,
+      user: currentUser.name,
     };
 
     if (action === 'withdraw') {
-        updateData = { isWithUser: true, location: userLocation, history: arrayUnion(newHistoryEntry) };
+        updateData = { isWithUser: true, location: userLocation, history: arrayUnion(newHistoryEntry), lastUsedBy: currentUser.name };
     } else if (action === 'use') {
         updateData = { location: userLocation, history: arrayUnion(newHistoryEntry) };
     }
@@ -128,74 +141,109 @@ function KeyDetails() {
   }
 
   if (!key) {
-    return <Typography>Chave não encontrada</Typography>;
+    return <Typography sx={{textAlign: 'center', mt: 4}}>Chave não encontrada.</Typography>;
   }
 
   return (
     <>
       <Container maxWidth="xl" sx={{p: { xs: 0, sm: 2 } }}>
-        <Grid container spacing={{xs: 2, md: 3}}>
+        <Grid container spacing={{xs: 2, md: 3}} >
           {/* Coluna do Mapa */}
           <Grid item xs={12} md={7}>
-            <Paper elevation={3} sx={{ height: {xs: '40vh', md: 'calc(100vh - 120px)'}, width: '100%', borderRadius: {xs: 0, sm: 3}, overflow: 'hidden'}}>
+            <Paper elevation={3} sx={{ height: {xs: '50vh', md: 'calc(100vh - 120px)'}, width: '100%', borderRadius: {xs: 0, sm: 3}, overflow: 'hidden'}}>
                 {key && <Map keys={[key]} />}
             </Paper>
           </Grid>
           
           {/* Coluna de Detalhes */}
           <Grid item xs={12} md={5}>
-            <Stack spacing={2.5}>
-              <Paper elevation={2} sx={{ p: 2, borderRadius: '12px', display: 'flex', alignItems: 'center', gap: 2 }}>
-                <KeyIcon color="primary" sx={{ fontSize: 40 }} />
+            <Stack spacing={2}>
+              <Paper elevation={2} sx={{ p: 2, borderRadius: '12px', display: 'flex', alignItems: 'center', gap: 2, background: 'linear-gradient(45deg, #2196F3 30%, #21CBF3 90%)', color: 'white' }}>
+                <KeyIcon sx={{ fontSize: 48 }} />
                 <Box>
-                  <Typography variant="h5" fontWeight="bold">{key.name}</Typography>
+                  <Typography variant="h4" fontWeight="bold">{key.name}</Typography>
                   <Chip
                     label={key.isWithUser ? 'EM USO' : 'DISPONÍVEL'}
                     color={key.isWithUser ? 'warning' : 'success'}
                     size="small"
+                    sx={{ fontWeight: 'bold' }}
                   />
                 </Box>
               </Paper>
 
+              {/* Detalhes da Chave */}
               <Paper elevation={2} sx={{ p: 2, borderRadius: '12px' }}>
-                <Typography variant="h6" gutterBottom fontWeight="bold">Ações</Typography>
+                <Typography variant="h6" gutterBottom fontWeight="bold">Detalhes da Chave</Typography>
+                <Stack spacing={1.5} sx={{ pl: 1 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                    <FingerprintIcon color="action" />
+                    <ListItemText primary="Código" secondary={key.code || 'Não informado'} />
+                  </Box>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                    <DescriptionIcon color="action" />
+                    <ListItemText primary="Descrição" secondary={key.description || 'Nenhuma'} />
+                  </Box>
+                </Stack>
+              </Paper>
+
+              {/* Status de Uso */}
+              <Paper elevation={2} sx={{ p: 2, borderRadius: '12px' }}>
+                <Typography variant="h6" gutterBottom fontWeight="bold">Status de Uso</Typography>
+                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, pl: 1 }}>
+                    {key.isWithUser ? <PersonIcon color="warning" /> : <BusinessIcon color="success" />}
+                    <ListItemText
+                        primary={key.isWithUser ? "Em posse de" : "Local de Armazenamento"}
+                        secondary={key.isWithUser ? (key.lastUsedBy || 'Usuário desconhecido') : (key.storageLocationName || 'Local não especificado')}
+                        secondaryTypographyProps={{fontWeight: 'bold', color: 'text.primary', fontSize: '1.1rem'}}
+                    />
+                </Box>
+              </Paper>
+
+              {/* Ações */}
+              <Paper elevation={2} sx={{ p: 2, borderRadius: '12px' }}>
+                <Typography variant="h6" gutterBottom fontWeight="bold">Ações Rápidas</Typography>
                 <Stack spacing={1.5}>
                   {!key.isWithUser ? (
                       <>
-                          <Button variant="contained" startIcon={<WithdrawIcon />} onClick={() => handleAction('withdraw')} disabled={!isAtStorageLocation} fullWidth>
+                          <Button variant="contained" startIcon={<WithdrawIcon />} onClick={() => handleAction('withdraw')} disabled={!isAtStorageLocation} fullWidth size="large">
                               Retirar Chave
                           </Button>
-                          {!isAtStorageLocation && <Alert severity="warning" size="small">Aproxime-se do local de armazenamento para retirar.</Alert>}
+                          {!isAtStorageLocation && <Alert severity="info" size="small">Aproxime-se do local de armazenamento para retirar a chave.</Alert>}
                       </>
                   ) : (
                     <>
-                      <Button variant="contained" startIcon={<UseIcon />} onClick={() => handleAction('use')} fullWidth>
-                        Registrar Uso
+                      <Button variant="contained" startIcon={<UseIcon />} onClick={() => handleAction('use')} fullWidth size="large">
+                        Registrar Ponto de Uso
                       </Button>
-                      <Button variant="contained" color="secondary" startIcon={<ReturnIcon />} onClick={() => handleAction('return')} disabled={!isAtStorageLocation} fullWidth>
+                      <Button variant="contained" color="secondary" startIcon={<ReturnIcon />} onClick={() => handleAction('return')} disabled={!isAtStorageLocation} fullWidth size="large">
                         Devolver Chave
                       </Button>
-                      {!isAtStorageLocation && <Alert severity="warning" size="small">Aproxime-se do local de armazenamento para devolver.</Alert>}
+                      {!isAtStorageLocation && <Alert severity="info" size="small">Aproxime-se do local de armazenamento para devolver a chave.</Alert>}
                     </>
                   )}
                 </Stack>
               </Paper>
 
+              {/* Histórico */}
               <Paper elevation={2} sx={{ p: 2, borderRadius: '12px'}}>
-                <Typography variant="h6" gutterBottom fontWeight="bold">Histórico</Typography>
+                <Typography variant="h6" gutterBottom fontWeight="bold">Histórico de Movimentações</Typography>
                 <Divider sx={{ mb: 1 }}/>
-                <Box sx={{ maxHeight: '300px', overflowY: 'auto' }}>
+                <Box sx={{ maxHeight: '350px', overflowY: 'auto', pr: 1 }}>
                   <List disablePadding>
                     {key.history && key.history.length > 0 ? (
                       key.history.slice().reverse().map((item, index) => (
-                          <ListItem key={index} divider>
-                            <ListItemIcon><LocationIcon color="primary" /></ListItemIcon>
+                          <ListItem key={index} divider sx={{ alignItems: 'flex-start' }}>
+                            <ListItemIcon sx={{mt: 1.5}}><HistoryIcon color="primary" /></ListItemIcon>
                             <ListItemText
-                              primary={item.action.toUpperCase()}
-                              secondary={item.timestamp}
+                              primary={`${item.action} por ${item.user || 'Sistema'}`}
+                              secondary={`em ${item.timestamp}`}
                               primaryTypographyProps={{ fontWeight: 'bold' }}
                             />
-                             {item.report && <Chip label={`Relato: ${item.report}`} color="error" size="small" />} 
+                            {item.report && item.report !== 'Nenhuma ocorrência' && (
+                               <Tooltip title={`Relato: ${item.report}`} placement="top">
+                                  <Chip icon={<ReportIcon/>} label="Problema" color="error" size="small" sx={{ml:1, mt: 1}}/> 
+                               </Tooltip>
+                            )}
                           </ListItem>
                         ))
                     ) : (

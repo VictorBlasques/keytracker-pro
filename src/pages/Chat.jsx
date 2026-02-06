@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { collection, onSnapshot, doc, updateDoc, arrayUnion } from 'firebase/firestore';
-import { otherDb } from '../firebase'; // <-- CAMINHO CORRIGIDO
+import { otherDb } from '../firebase';
 import haversine from 'haversine-distance';
 import {
     Container, 
@@ -67,16 +67,19 @@ function ChatPage() {
         setOptions(uniqueUfs.map(uf => ({ label: uf, value: uf, type: 'uf' })));
       }
     });
-
-    if (chatHistory.length === 0) {
-        setChatHistory([{ type: 'bot', text: 'Olá! Em qual estado (UF) você deseja buscar a chave?' }]);
-    }
+    
     return () => unsubscribe();
   }, [stage]);
 
   useEffect(() => {
+    if (chatHistory.length === 0) {
+        setChatHistory([{ type: 'bot', text: 'Olá! Em qual estado (UF) você deseja buscar a chave?' }]);
+    }
+  }, [chatHistory.length]);
+
+  useEffect(() => {
     if (!selectedKey || !selectedKey.storageLocation) {
-      setIsAtStorageLocation(false);
+      if (isAtStorageLocation) setIsAtStorageLocation(false);
       return;
     }
 
@@ -93,15 +96,16 @@ function ChatPage() {
     );
 
     return () => navigator.geolocation.clearWatch(watchId);
-  }, [selectedKey]);
+  }, [selectedKey, isAtStorageLocation]);
 
 
   const handleOptionSelect = (option) => {
+    let municipios, keysInMunicipio;
     switch(stage) {
         case ChatStage.SELECTING_UF:
           setSelectedUf(option.value);
           setStage(ChatStage.SELECTING_MUNICIPIO);
-          const municipios = [...new Set(allKeys.filter(k => k.uf === option.value).map(k => k.municipio))].sort();
+          municipios = [...new Set(allKeys.filter(k => k.uf === option.value).map(k => k.municipio))].sort();
           setOptions(municipios.map(m => ({ label: m, value: m, type: 'municipio' })));
           setChatHistory(prev => [...prev, { type: 'user', text: option.label }, { type: 'bot', text: `Certo. Agora, escolha o município em ${option.label}.` }]);
           break;
@@ -109,7 +113,7 @@ function ChatPage() {
         case ChatStage.SELECTING_MUNICIPIO:
           setSelectedMunicipio(option.value);
           setStage(ChatStage.SELECTING_KEY);
-          const keysInMunicipio = allKeys.filter(k => k.uf === selectedUf && k.municipio === option.value);
+          keysInMunicipio = allKeys.filter(k => k.uf === selectedUf && k.municipio === option.value);
           setOptions(keysInMunicipio.map(k => ({ label: k.name, value: k, type: 'key' })));
           setChatHistory(prev => [...prev, { type: 'user', text: option.label }, { type: 'bot', text: `Estas são as chaves em ${option.label}. Qual você deseja?` }]);
           break;
@@ -191,7 +195,7 @@ function ChatPage() {
   };
 
   const handleQuery = (query) => {
-    let responseText = '', userText = '', buttons = null, coords = null;
+    let responseText = '', userText = '', buttons = null, coords = null, history;
     switch(query) {
         case 'location':
             userText = 'Onde está a chave?';
@@ -205,7 +209,7 @@ function ChatPage() {
             break;
         case 'history':
             userText = 'Ver o histórico';
-            const history = selectedKey.history || [];
+            history = selectedKey.history || [];
             responseText = history.length > 0 ? '<ul style="padding-left: 20px; margin: 0;">' + history.slice().reverse().map(item => `<li><strong>${item.action.toUpperCase()}</strong> em ${item.timestamp}${item.report ? ` (<span style="color: red;">Relato: ${item.report}</span>)`: ''}</li>`).join('') + '</ul>' : 'Nenhum histórico de uso encontrado.';
             break;
         default: break;

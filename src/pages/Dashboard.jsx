@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, onSnapshot } from 'firebase/firestore';
 import { otherDb } from '../firebase';
 import { 
     PieChart, 
@@ -14,75 +14,59 @@ import {
     Legend, 
     ResponsiveContainer 
 } from 'recharts';
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import Map from '../components/Map';
 import { 
     Container, 
     Grid, 
-    Card, 
-    CardContent, 
+    Paper, 
     Typography, 
     CircularProgress, 
     Box, 
-    useTheme
+    useTheme,
+    List,
+    ListItem,
+    ListItemText,
+    ListItemIcon,
+    Divider
 } from '@mui/material';
+import {
+    VpnKey as KeyIcon,
+    PersonPin as PersonPinIcon,
+    LocationCity as LocationCityIcon,
+    History as HistoryIcon
+} from '@mui/icons-material';
 
 function Dashboard() {
-  const theme = useTheme(); // Acessa o tema
+  const theme = useTheme();
   const [keysData, setKeysData] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // --- Cores e Ícones --- 
-  const COLORS = { available: theme.palette.secondary.main, in_use: theme.palette.primary.main };
-
-  const createCustomIcon = (color) => {
-    const markerHtml = `
-      <svg viewBox="0 0 24 24" width="24" height="24" style="fill: ${color};">
-        <circle cx="12" cy="12" r="10" />
-      </svg>`;
-
-    return new L.DivIcon({
-      html: markerHtml,
-      className: 'custom-leaflet-icon',
-      iconSize: [24, 24],
-      iconAnchor: [12, 12],
-      popupAnchor: [0, -12]
-    });
-  };
-
-  const availableIcon = createCustomIcon(COLORS.available);
-  const inUseIcon = createCustomIcon(COLORS.in_use);
+  const COLORS = { available: theme.palette.success.main, in_use: theme.palette.warning.main };
 
   useEffect(() => {
-    const fetchKeys = async () => {
-      try {
-        const querySnapshot = await getDocs(collection(otherDb, 'keys'));
-        const keys = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        setKeysData(keys);
-      } catch (error) {
-        console.error("Error fetching keys data: ", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchKeys();
+    const unsubscribe = onSnapshot(collection(otherDb, 'keys'), (querySnapshot) => {
+      const keys = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setKeysData(keys);
+      setLoading(false);
+    }, (error) => {
+      console.error("Error fetching keys data: ", error);
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
   }, []);
 
   if (loading) {
-    return <Container sx={{ textAlign: 'center', mt: 5 }}><CircularProgress /></Container>;
+    return <Container sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '80vh' }}><CircularProgress /></Container>;
   }
 
-  const statusData = keysData.reduce((acc, key) => {
-    const status = key.status === 'available' ? 'Disponível' : 'Em Uso';
-    const existing = acc.find(item => item.name === status);
-    if (existing) {
-      existing.value += 1;
-    } else {
-      acc.push({ name: status, value: 1 });
-    }
-    return acc;
-  }, []);
+  const availableKeys = keysData.filter(key => !key.isWithUser).length;
+  const inUseKeys = keysData.filter(key => key.isWithUser).length;
+
+  const statusData = [
+    { name: 'Disponíveis', value: availableKeys },
+    { name: 'Em Uso', value: inUseKeys },
+  ];
 
   const municipioData = keysData.reduce((acc, key) => {
     const municipio = key.municipio || 'Não definido';
@@ -94,80 +78,108 @@ function Dashboard() {
     }
     return acc;
   }, []);
+  
+  const allHistory = keysData.flatMap(key => 
+    (key.history || []).map(h => ({ ...h, keyName: key.name }))
+  ).sort((a, b) => new Date(b.timestamp.split(', ')[0].split('/').reverse().join('-') + 'T' + b.timestamp.split(', ')[1]) - new Date(a.timestamp.split(', ')[0].split('/').reverse().join('-') + 'T' + a.timestamp.split(', ')[1]));
 
-  const mapCenter = [-14.235, -51.9253];
+  const recentHistory = allHistory.slice(0, 10);
 
   return (
-    <Container sx={{ mt: 4, mb: 4 }}>
+    <Container maxWidth="xl" sx={{ mt: 4, mb: 4 }}>
       <Typography variant="h4" component="h1" sx={{ mb: 4, fontWeight: 'bold' }}>
-        Dashboard Operacional
+        Dashboard de Gestão de Chaves
       </Typography>
-      <Grid container spacing={3} sx={{display: 'flex', flexDirection: 'column'}}>
-        {/* Linha dos Gráficos */}
-        <Grid item xs={12}>
-          <Grid container spacing={3}>
-            {/* Gráfico de Status */}
-            <Grid item xs={12} md={4} sx={{width: '45%'}}>
-              <Card sx={{ height: '100%'}}>
-                <CardContent>
-                  <Typography variant="h6">Status das Chaves</Typography>
-                  <ResponsiveContainer width="100%" height={350}>
-                    <PieChart>
-                      <Pie data={statusData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={120} fill="#8884d8" label>
-                        {statusData.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.name === 'Disponível' ? COLORS.available : COLORS.in_use} />)}
-                      </Pie>
-                      <Tooltip />
-                      <Legend />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </CardContent>
-              </Card>
-            </Grid>
-            {/* Gráfico de Município */}
-            <Grid item xs={12} md={8} sx={{width: '45%'}}>
-              <Card sx={{ height: '100%'}}>
-                <CardContent>
-                  <Typography variant="h6">Distribuição por Município</Typography>
-                  <ResponsiveContainer width="100%" height={350}>
-                    <BarChart data={municipioData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="name" />
-                      <YAxis />
-                      <Tooltip />
-                      <Legend />
-                      <Bar dataKey="value" fill={theme.palette.secondary.main} name="Nº de Chaves" />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </CardContent>
-              </Card>
-            </Grid>
-          </Grid>
+      <Grid container spacing={3}>
+        {/* KPI Cards */}
+        <Grid item xs={12} sm={4}>
+            <Paper elevation={3} sx={{ p: 2, display: 'flex', alignItems: 'center', borderRadius: '12px' }}>
+                <KeyIcon color="primary" sx={{ fontSize: 40, mr: 2 }}/>
+                <Box>
+                    <Typography variant="h6" fontWeight="bold">Total de Chaves</Typography>
+                    <Typography variant="h4">{keysData.length}</Typography>
+                </Box>
+            </Paper>
+        </Grid>
+         <Grid item xs={12} sm={4}>
+            <Paper elevation={3} sx={{ p: 2, display: 'flex', alignItems: 'center', borderRadius: '12px' }}>
+                <PersonPinIcon color="warning" sx={{ fontSize: 40, mr: 2 }}/>
+                <Box>
+                    <Typography variant="h6" fontWeight="bold">Chaves em Uso</Typography>
+                    <Typography variant="h4">{inUseKeys}</Typography>
+                </Box>
+            </Paper>
+        </Grid>
+         <Grid item xs={12} sm={4}>
+            <Paper elevation={3} sx={{ p: 2, display: 'flex', alignItems: 'center', borderRadius: '12px' }}>
+                <LocationCityIcon color="success" sx={{ fontSize: 40, mr: 2 }}/>
+                <Box>
+                    <Typography variant="h6" fontWeight="bold">Chaves Disponíveis</Typography>
+                    <Typography variant="h4">{availableKeys}</Typography>
+                </Box>
+            </Paper>
         </Grid>
 
-        {/* Linha do Mapa */}
-        <Grid item xs={12}>
-          <Card>
-            <CardContent>
-              <Typography variant="h6">Mapa de Visão Geral</Typography>
-              <Box sx={{ height: '600px', width: '100%', mt: 2 }}>
-                <MapContainer center={mapCenter} zoom={4} style={{ height: '100%', width: '100%' }}>
-                  <TileLayer
-                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                  />
-                  {keysData.map(key => (
-                    <Marker 
-                      key={key.id} 
-                      position={[key.location.lat, key.location.lng]} 
-                      icon={key.status === 'available' ? availableIcon : inUseIcon}
-                    >
-                      <Popup>{key.name}</Popup>
-                    </Marker>
-                  ))}
-                </MapContainer>
-              </Box>
-            </CardContent>
-          </Card>
+        {/* Gráficos */}
+        <Grid item xs={12} md={5} lg={4}>
+            <Paper elevation={3} sx={{ height: 350, p: 2, borderRadius: '12px'}}>
+                <Typography variant="h6" fontWeight="bold">Status das Chaves</Typography>
+                <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                    <Pie data={statusData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={100} label>
+                    {statusData.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.name === 'Disponíveis' ? COLORS.available : COLORS.in_use} />)}
+                    </Pie>
+                    <Tooltip />
+                    <Legend />
+                </PieChart>
+                </ResponsiveContainer>
+            </Paper>
+        </Grid>
+        <Grid item xs={12} md={7} lg={8}>
+             <Paper elevation={3} sx={{ height: 350, p: 2, borderRadius: '12px'}}>
+                <Typography variant="h6" fontWeight="bold">Distribuição por Município</Typography>
+                <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={municipioData} margin={{ top: 20, right: 30, left: 0, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="name" />
+                    <YAxis />
+                    <Tooltip />
+                    <Bar dataKey="value" fill={theme.palette.primary.main} name="Nº de Chaves" />
+                </BarChart>
+                </ResponsiveContainer>
+            </Paper>
+        </Grid>
+
+        {/* Mapa */}
+        <Grid item xs={12} lg={8}>
+            <Paper elevation={3} sx={{ height: 500, borderRadius: '12px', overflow:'hidden', p:2 }}>
+                <Typography variant="h6" fontWeight="bold">Localização Atual das Chaves</Typography>
+                <Box sx={{ height: '100%', width: '100%', mt: 1}}>
+                    <Map keys={keysData} />
+                </Box>
+            </Paper>
+        </Grid>
+
+        {/* Histórico Recente */}
+        <Grid item xs={12} lg={4}>
+            <Paper elevation={3} sx={{ height: 500, p: 2, borderRadius: '12px' }}>
+                <Typography variant="h6" fontWeight="bold">Atividade Recente</Typography>
+                <Divider sx={{my:1}} />
+                <Box sx={{ height: 'calc(100% - 48px)', overflowY: 'auto' }}>
+                    <List>
+                        {recentHistory.map((item, index) => (
+                            <ListItem key={index} divider>
+                                <ListItemIcon><HistoryIcon /></ListItemIcon>
+                                <ListItemText 
+                                    primary={`${item.action} - ${item.keyName}`} 
+                                    secondary={`Por ${item.user} em ${item.timestamp}`}
+                                    primaryTypographyProps={{fontWeight: 'bold'}}
+                                />
+                            </ListItem>
+                        ))}
+                    </List>
+                </Box>
+            </Paper>
         </Grid>
       </Grid>
     </Container>

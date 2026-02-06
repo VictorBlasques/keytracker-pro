@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { auth, otherDb } from '../firebase'; // <-- CAMINHO CORRIGIDO
+import { auth, otherDb } from '../firebase';
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { collection, addDoc, doc, setDoc } from "firebase/firestore"; 
 import { 
@@ -23,6 +22,9 @@ import { AddLocation as AddLocationIcon, PersonAdd as PersonAddIcon, MyLocation 
 function Admin() {
   // State para Adicionar Chave
   const [name, setName] = useState('');
+  const [buildingName, setBuildingName] = useState('');
+  const [buildingAcronym, setBuildingAcronym] = useState('');
+  const [address, setAddress] = useState('');
   const [lat, setLat] = useState('');
   const [lng, setLng] = useState('');
   const [keyUfs, setKeyUfs] = useState([]);
@@ -63,10 +65,13 @@ function Admin() {
   };
 
   const handleAddKey = async () => {
-    if (name && lat && lng && keySelectedUf && keySelectedMunicipio) {
+    if (name && buildingName && buildingAcronym && address && lat && lng && keySelectedUf && keySelectedMunicipio) {
       try {
         await addDoc(collection(otherDb, "keys"), {
           name,
+          buildingName,
+          buildingAcronym,
+          address,
           location: { lat: parseFloat(lat), lng: parseFloat(lng) },
           storageLocation: { lat: parseFloat(lat), lng: parseFloat(lng) },
           status: 'available',
@@ -75,6 +80,9 @@ function Admin() {
           history: [],
         });
         setName('');
+        setBuildingName('');
+        setBuildingAcronym('');
+        setAddress('');
         setLat('');
         setLng('');
         setKeySelectedUf('');
@@ -106,7 +114,6 @@ function Admin() {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
 
-      // Salva os dados adicionais no Firestore
       await setDoc(doc(otherDb, "users", user.uid), {
         name: userName,
         company: userCompany,
@@ -136,12 +143,14 @@ function Admin() {
 
   return (
     <Container maxWidth="md" sx={{ mt: 4, mb: 4 }}>
-      {/* --- Adicionar Nova Chave --- */}
       <Card sx={{ mb: 4 }}>
         <CardContent>
           <Typography variant="h5" sx={{ mb: 3 }}>Adicionar Nova Chave</Typography>
           <Box component="form" noValidate autoComplete="off">
             <TextField label="Nome da Chave" fullWidth value={name} onChange={e => setName(e.target.value)} sx={{ mb: 3 }} />
+            <TextField label="Nome do Prédio" fullWidth value={buildingName} onChange={e => setBuildingName(e.target.value)} sx={{ mb: 3 }} />
+            <TextField label="Sigla do Prédio" fullWidth value={buildingAcronym} onChange={e => setBuildingAcronym(e.target.value)} sx={{ mb: 3 }} />
+            <TextField label="Endereço" fullWidth value={address} onChange={e => setAddress(e.target.value)} sx={{ mb: 3 }} />
             <Grid container spacing={2} sx={{ mb: 3 }}>
               <Grid item xs={12} sm={6}>
                 <FormControl fullWidth>
@@ -178,7 +187,6 @@ function Admin() {
         </CardContent>
       </Card>
 
-      {/* --- Cadastrar Novo Usuário --- */}
       <Card>
         <CardContent>
           <Typography variant="h5" sx={{ mb: 3 }}>Cadastrar Novo Usuário</Typography>

@@ -1,59 +1,140 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { AppBar, Toolbar, Typography, Button, Container, Fab } from '@mui/material';
-import { Home as HomeIcon, VpnKey as KeyIcon, Chat as ChatIcon } from '@mui/icons-material';
-import Chatbot from './Chatbot';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { 
+    AppBar, 
+    Toolbar, 
+    Typography, 
+    Button, 
+    Box, 
+    useMediaQuery, 
+    useTheme,
+    IconButton,
+    Drawer,
+    List,
+    ListItem,
+    ListItemIcon,
+    ListItemText,
+    Container,
+    Divider
+} from '@mui/material';
+import {
+    Menu as MenuIcon,
+    Home as HomeIcon,
+    Dashboard as DashboardIcon,
+    Chat as ChatIcon,
+    Add as AddIcon,
+    ExitToApp as ExitToAppIcon,
+    VpnKey as VpnKeyIcon
+} from '@mui/icons-material';
+import { useAuth } from '../context/AuthContext';
+import { auth } from '../firebase';
+import { signOut } from "firebase/auth";
 
 function Layout({ children }) {
-  const [isChatbotOpen, setChatbotOpen] = useState(false);
+  const { currentUser } = useAuth();
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const navigate = useNavigate();
 
-  const toggleChatbot = () => {
-    setChatbotOpen(!isChatbotOpen);
+  const handleLogout = async () => {
+    await signOut(auth);
+    navigate('/login');
   };
 
-  return (
-    <div className="app-background">
-      <AppBar
-        position="static"
-        sx={{
-          backgroundColor: 'rgba(22, 22, 22, 0.8)',
-          backdropFilter: 'blur(10px)',
-          boxShadow: 'none',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.12)',
-        }}
-      >
-        <Toolbar>
+  const handleDrawerToggle = () => {
+    setDrawerOpen(!drawerOpen);
+  };
+
+  const menuItems = [
+    { text: 'Início', icon: <HomeIcon />, path: '/' },
+    { text: 'Dashboard', icon: <DashboardIcon />, path: '/dashboard' },
+    { text: 'Chat', icon: <ChatIcon />, path: '/chat' },
+    { text: 'Adicionar Chave', icon: <AddIcon />, path: '/admin' },
+  ];
+
+  const drawer = (
+    <Box
+      sx={{ width: 250 }}
+      role="presentation"
+      onClick={handleDrawerToggle}
+      onKeyDown={handleDrawerToggle}
+    >
+      <Toolbar>
           <Typography variant="h6" sx={{ flexGrow: 1 }}>
-            <Link to="/" style={{ textDecoration: 'none', color: 'inherit', display: 'flex', alignItems: 'center' }}>
-              <KeyIcon sx={{ mr: 1 }} />
-              KeyManager
-            </Link>
+            Menu
           </Typography>
-          <Button color="inherit" component={Link} to="/" startIcon={<HomeIcon />}>
-            Home
-          </Button>
-          <Button color="inherit" component={Link} to="/admin">
-            Admin
-          </Button>
+      </Toolbar>
+      <Divider />
+      <List>
+        {menuItems.map((item) => (
+          <ListItem button key={item.text} component={RouterLink} to={item.path}>
+            <ListItemIcon>{item.icon}</ListItemIcon>
+            <ListItemText primary={item.text} />
+          </ListItem>
+        ))}
+      </List>
+      <Divider />
+       <List>
+            <ListItem button onClick={handleLogout}>
+                <ListItemIcon><ExitToAppIcon /></ListItemIcon>
+                <ListItemText primary="Sair" />
+            </ListItem>
+        </List>
+    </Box>
+  );
+
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+      <AppBar position="sticky">
+        <Toolbar>
+            <VpnKeyIcon sx={{ mr: 1 }} />
+          <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
+             <RouterLink to="/" style={{ textDecoration: 'none', color: 'inherit'}}>
+                KeyTracker Pro
+            </RouterLink>
+          </Typography>
+          
+          {currentUser && (
+            <>
+              {isMobile ? (
+                <IconButton
+                  color="inherit"
+                  aria-label="open drawer"
+                  edge="end"
+                  onClick={handleDrawerToggle}
+                >
+                  <MenuIcon />
+                </IconButton>
+              ) : (
+                <Box>
+                  {menuItems.map(item => (
+                     <Button key={item.text} component={RouterLink} to={item.path} color="inherit" startIcon={item.icon}>
+                        {item.text}
+                    </Button>
+                  ))}
+                  <Button color="inherit" onClick={handleLogout} startIcon={<ExitToAppIcon />}>
+                    Sair
+                  </Button>
+                </Box>
+              )}
+            </>
+          )}
         </Toolbar>
       </AppBar>
-      <Container component="main" sx={{ pt: 4, pb: 4 }}>
-        {children}
-      </Container>
-      <Chatbot isOpen={isChatbotOpen} onClose={toggleChatbot} />
-      <Fab
-        color="primary"
-        aria-label="chat"
-        onClick={toggleChatbot}
-        sx={{
-          position: 'fixed',
-          bottom: 20,
-          right: 20,
-        }}
+
+      <Drawer
+        anchor="right"
+        open={drawerOpen}
+        onClose={handleDrawerToggle}
       >
-        <ChatIcon />
-      </Fab>
-    </div>
+        {drawer}
+      </Drawer>
+
+      <Container component="main" maxWidth="xl" sx={{ flexGrow: 1, py: { xs: 2, sm: 4 } }}>
+          {children}
+      </Container>
+    </Box>
   );
 }
 
