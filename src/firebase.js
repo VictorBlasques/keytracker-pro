@@ -9,6 +9,7 @@ const firebaseConfig = {
     projectId: "seguranca-patrimonial-385514",
     storageBucket: "seguranca-patrimonial-385514.appspot.com",
     messagingSenderId: "554015247688",
+    appId: "1:554015247688:web:89c158586390868f9b8755"
 }
 
 const app = initializeApp(firebaseConfig);

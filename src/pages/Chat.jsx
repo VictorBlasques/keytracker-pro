@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { collection, onSnapshot, doc, updateDoc, arrayUnion } from 'firebase/firestore';
-import { otherDb } from '../firebase';
+import { otherDb, storage } from '../firebase';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import haversine from 'haversine-distance';
 import {
     Container, 
@@ -11,18 +12,21 @@ import {
     Stack,
     Divider,
     Grid,
-    Alert
+    Alert,
+    IconButton,
+    Tooltip
 } from '@mui/material';
 import {
     History as HistoryIcon,
     ArrowBack as ArrowBackIcon,
     PlayCircleOutline as UseIcon,
     CheckCircleOutline as ReturnIcon,
-    ExitToApp as WithdrawIcon
+    ExitToApp as WithdrawIcon,
+    CameraAlt as CameraAltIcon
 } from '@mui/icons-material';
 import wazeIcon from '../assets/waze.svg';
 import googleMapsIcon from '../assets/google-maps.svg';
-import ReportProblemModal from '../components/ReportProblemModal'; 
+import ActionModal from '../components/ActionModal';
 
 const ChatStage = {
   SELECTING_UF: 'SELECTING_UF',
@@ -44,7 +48,8 @@ function ChatPage() {
   const [userLocation, setUserLocation] = useState(null);
   const [isAtStorageLocation, setIsAtStorageLocation] = useState(false);
 
-  const [isReportModalOpen, setReportModalOpen] = useState(false);
+  const [isActionModalOpen, setActionModalOpen] = useState(false);
+  const [currentAction, setCurrentAction] = useState(null);
 
   const chatEndRef = useRef(null);
 
@@ -129,69 +134,60 @@ function ChatPage() {
       }
   };
 
-  const handleReturnSubmit = async (problems) => {
+  const handleModalSubmit = async (action, photo, problems) => {
     const keyDocRef = doc(otherDb, 'keys', selectedKey.id);
-    const newHistoryEntry = { 
-        action: 'return', 
-        timestamp: new Date().toLocaleString(), 
-        location: selectedKey.storageLocation, 
-        report: problems.length > 0 ? problems.join(', ') : 'Nenhuma ocorrência'
+    let photoURL = null;
+
+    if (photo) {
+        const photoRef = ref(storage, `key_actions/${selectedKey.id}/${new Date().toISOString()}_${photo.name}`);
+        await uploadBytes(photoRef, photo);
+        photoURL = await getDownloadURL(photoRef);
+    }
+
+    const newHistoryEntry = {
+        action: action === 'withdraw' ? 'Retirada' : (action === 'use' ? 'Uso em Campo' : 'Devolução'),
+        timestamp: new Date().toLocaleString('pt-BR'),
+        location: userLocation,
+        user: "Chatbot User", // Or a more specific user from auth context
+        photoURL: photoURL,
+        report: action === 'return' && problems ? problems : null
     };
-    const updateData = { 
-        isWithUser: false, 
-        location: selectedKey.storageLocation, 
-        history: arrayUnion(newHistoryEntry) 
-    };
 
-    try {
-        await updateDoc(keyDocRef, updateData);
-        let botText = `Chave **${selectedKey.name}** devolvida com sucesso!`;
-        if (problems.length > 0) {
-            botText += ` Problemas reportados: ${problems.join(', ')}.`;
-        }
-        setChatHistory(prev => [...prev, {type: 'user', text: 'Devolver a chave'}, {type: 'bot', text: botText}]);
-        setSelectedKey(prevKey => ({...prevKey, ...updateData, history: [...(prevKey.history || []), newHistoryEntry]}));
-    } catch (error) {
-        console.error('Erro ao devolver a chave: ', error);
-        setChatHistory(prev => [...prev, {type: 'bot', text: 'Ocorreu um erro ao tentar devolver a chave.'}]);
-    }
-    setReportModalOpen(false);
-  }
-
-  const handleKeyAction = async (action) => {
-    if (!userLocation && (action === 'withdraw' || action === 'use')) {
-        setChatHistory(prev => [...prev, {type: 'bot', text: 'Por favor, habilite o GPS e aguarde sua localização ser encontrada para realizar esta ação.'}]);
-        return;
-    }
-
-    if (action === 'return') {
-        setReportModalOpen(true); 
-        return;
-    }
-    
-    const keyDocRef = doc(otherDb, 'keys', selectedKey.id);
-    const newHistoryEntry = { action, timestamp: new Date().toLocaleString(), location: userLocation };
-    let updateData = {};
-    let userText = '', botText = '';
+    let updateData = { history: arrayUnion(newHistoryEntry) };
 
     if (action === 'withdraw') {
-        userText = 'Retirar a chave';
-        botText = `Chave **${selectedKey.name}** retirada com sucesso!`;
-        updateData = { isWithUser: true, location: userLocation, history: arrayUnion(newHistoryEntry) };
+        updateData = { ...updateData, isWithUser: true, location: userLocation, lastUsedBy: "Chatbot User" };
     } else if (action === 'use') {
-        userText = 'Registrar uso da chave';
-        botText = `Uso da chave **${selectedKey.name}** registrado na sua localização atual.`;
-        updateData = { location: userLocation, history: arrayUnion(newHistoryEntry) };
+        updateData = { ...updateData, location: userLocation };
+    } else if (action === 'return') {
+        updateData = { ...updateData, isWithUser: false, location: selectedKey.storageLocation, lastUsedBy: null };
     }
 
     try {
         await updateDoc(keyDocRef, updateData);
-        setChatHistory(prev => [...prev, {type: 'user', text: userText}, {type: 'bot', text: botText}]);
-        setSelectedKey(prevKey => ({...prevKey, ...updateData}));
+        let botText = `Ação de **${newHistoryEntry.action}** para a chave **${selectedKey.name}** foi registrada com sucesso.`;
+        if (photoURL) {
+            botText += ` Foto enviada.`
+        }
+        if (newHistoryEntry.report) {
+            botText += ` Problemas reportados: ${newHistoryEntry.report}.`;
+        }
+        setChatHistory(prev => [...prev, {type: 'bot', text: botText}]);
+        setSelectedKey(prevKey => ({...prevKey, ...updateData, history: [...(prevKey.history || []), newHistoryEntry]}));
     } catch (error) {
         console.error('Erro ao atualizar a chave: ', error);
         setChatHistory(prev => [...prev, {type: 'bot', text: 'Ocorreu um erro ao tentar realizar a ação.'}]);
     }
+    setActionModalOpen(false);
+  }
+
+  const handleKeyAction = async (action) => {
+    if (!userLocation && action !== 'return') {
+        setChatHistory(prev => [...prev, {type: 'bot', text: 'Por favor, habilite o GPS e aguarde sua localização ser encontrada para realizar esta ação.'}]);
+        return;
+    }
+    setCurrentAction(action);
+    setActionModalOpen(true);
   };
 
   const handleQuery = (query) => {
@@ -210,7 +206,7 @@ function ChatPage() {
         case 'history':
             userText = 'Ver o histórico';
             history = selectedKey.history || [];
-            responseText = history.length > 0 ? '<ul style="padding-left: 20px; margin: 0;">' + history.slice().reverse().map(item => `<li><strong>${item.action.toUpperCase()}</strong> em ${item.timestamp}${item.report ? ` (<span style="color: red;">Relato: ${item.report}</span>)`: ''}</li>`).join('') + '</ul>' : 'Nenhum histórico de uso encontrado.';
+            responseText = history.length > 0 ? '<ul style="padding-left: 20px; margin: 0;">' + history.slice().reverse().map(item => `<li><strong>${item.action.toUpperCase()}</strong> em ${item.timestamp}${item.report ? ` (<span style="color: red;">Relato: ${item.report}</span>)`: ''}${item.photoURL ? ` <a href="${item.photoURL}" target="_blank" title="Ver Foto"><svg class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-i4bv87-MuiSvgIcon-root" focusable="false" aria-hidden="true" viewBox="0 0 24 24" data-testid="CameraAltIcon"><path d="M12 12c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm-2 4h4v-1.08c0-1.13-.53-2.16-1.38-2.79l-.82-.62C11.33 11.53 10.67 11 10 11H8v5zm8-10H6c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-2 14H8v-1.08c0-.89.34-1.71.93-2.3l.82-.62c.28-.21.58-.39.89-.53.47-.21.98-.37 1.5-.47.52-.1.95-.23 1.11-.27.16-.04.28-.06.35-.06.28 0 .56.09.82.26l.82.62c.85.63 1.38 1.66 1.38 2.79V16z"></path></svg></a>` : ''}</li>`).join('') + '</ul>' : 'Nenhum histórico de uso encontrado.';
             break;
         default: break;
     }
@@ -306,10 +302,12 @@ function ChatPage() {
         {renderActionButtons()}
       </Paper>
 
-      <ReportProblemModal 
-        open={isReportModalOpen} 
-        handleClose={() => setReportModalOpen(false)} 
-        handleSubmit={handleReturnSubmit}
+      <ActionModal 
+        open={isActionModalOpen} 
+        handleClose={() => setActionModalOpen(false)} 
+        handleSubmit={handleModalSubmit}
+        action={currentAction}
+        requiresPhoto={true}
       />
 
     </Container>

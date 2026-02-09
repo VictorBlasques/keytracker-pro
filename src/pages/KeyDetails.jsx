@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { otherDb } from '../firebase';
+import { otherDb, storage } from '../firebase'; // Assuming you have storage configured in firebase.js
 import { doc, onSnapshot, updateDoc, arrayUnion } from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import {
   Button,
   Typography,
@@ -18,7 +19,8 @@ import {
   Chip,
   Alert,
   Stack,
-  Tooltip
+  Tooltip,
+  IconButton
 } from '@mui/material';
 import haversine from 'haversine-distance';
 import {
@@ -32,10 +34,11 @@ import {
   Description as DescriptionIcon,
   Person as PersonIcon,
   Business as BusinessIcon,
-  Report as ReportIcon
+  Report as ReportIcon,
+  CameraAlt as CameraAltIcon // Import camera icon
 } from '@mui/icons-material';
 import Map from '../components/Map';
-import ReportProblemModal from '../components/ReportProblemModal';
+import ActionModal from '../components/ActionModal'; // Import the new modal
 
 function KeyDetails() {
   const { id } = useParams();
@@ -43,7 +46,8 @@ function KeyDetails() {
   const [userLocation, setUserLocation] = useState(null);
   const [isAtStorageLocation, setIsAtStorageLocation] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [isReportModalOpen, setReportModalOpen] = useState(false);
+  const [isActionModalOpen, setActionModalOpen] = useState(false);
+  const [currentAction, setCurrentAction] = useState(null);
 
   // Mock user - replace with your auth context
   const currentUser = { name: "Admin User" };
@@ -77,52 +81,42 @@ function KeyDetails() {
     }
   }, [key]);
 
-  const handleReturnSubmit = async (problems) => {
-    const keyDocRef = doc(otherDb, 'keys', id);
-    const newHistoryEntry = {
-        action: 'Devolução',
-        timestamp: new Date().toLocaleString('pt-BR'),
-        location: key.storageLocation,
-        user: currentUser.name,
-        report: problems.length > 0 ? problems.join(', ') : 'Nenhuma ocorrência'
-    };
-    try {
-        await updateDoc(keyDocRef, {
-            isWithUser: false,
-            location: key.storageLocation, 
-            history: arrayUnion(newHistoryEntry),
-            lastUsedBy: null,
-        });
-    } catch (error) {
-        console.error('Error returning key: ', error);
-    }
-    setReportModalOpen(false);
-  };
-
-  const handleAction = async (action) => {
+  const handleAction = (action) => {
     if (!userLocation && action !== 'return') {
       alert('Aguarde a localização do GPS ser estabelecida para registrar uma ação.');
       return;
     }
+    setCurrentAction(action);
+    setActionModalOpen(true);
+  };
 
-    if (action === 'return') {
-        setReportModalOpen(true);
-        return;
+  const handleModalSubmit = async (action, photo, problems) => {
+    const keyDocRef = doc(otherDb, 'keys', id);
+    let photoURL = null;
+
+    if (photo) {
+      const photoRef = ref(storage, `key_actions/${id}/${new Date().toISOString()}_${photo.name}`);
+      await uploadBytes(photoRef, photo);
+      photoURL = await getDownloadURL(photoRef);
     }
 
-    const keyDocRef = doc(otherDb, 'keys', id);
-    let updateData = {};
     const newHistoryEntry = {
-      action: action === 'withdraw' ? 'Retirada' : 'Uso em Campo',
+      action: action === 'withdraw' ? 'Retirada' : (action === 'use' ? 'Uso em Campo' : 'Devolução'),
       timestamp: new Date().toLocaleString('pt-BR'),
       location: userLocation,
       user: currentUser.name,
+      photoURL: photoURL,
+      report: action === 'return' && problems ? problems : null
     };
 
+    let updateData = { history: arrayUnion(newHistoryEntry) };
+
     if (action === 'withdraw') {
-        updateData = { isWithUser: true, location: userLocation, history: arrayUnion(newHistoryEntry), lastUsedBy: currentUser.name };
+        updateData = { ...updateData, isWithUser: true, location: userLocation, lastUsedBy: currentUser.name };
     } else if (action === 'use') {
-        updateData = { location: userLocation, history: arrayUnion(newHistoryEntry) };
+        updateData = { ...updateData, location: userLocation };
+    } else if (action === 'return') {
+        updateData = { ...updateData, isWithUser: false, location: key.storageLocation, lastUsedBy: null };
     }
 
     try {
@@ -148,14 +142,14 @@ function KeyDetails() {
     <>
       <Container maxWidth="xl" sx={{p: { xs: 0, sm: 2 } }}>
         <Grid container spacing={{xs: 2, md: 3}} >
-          {/* Coluna do Mapa */}
+          {/* Map Column */}
           <Grid item xs={12} md={7}>
             <Paper elevation={3} sx={{ height: {xs: '50vh', md: 'calc(100vh - 120px)'}, width: '100%', borderRadius: {xs: 0, sm: 3}, overflow: 'hidden'}}>
                 {key && <Map keys={[key]} />}
             </Paper>
           </Grid>
           
-          {/* Coluna de Detalhes */}
+          {/* Details Column */}
           <Grid item xs={12} md={5}>
             <Stack spacing={2}>
               <Paper elevation={2} sx={{ p: 2, borderRadius: '12px', display: 'flex', alignItems: 'center', gap: 2, background: 'linear-gradient(45deg, #2196F3 30%, #21CBF3 90%)', color: 'white' }}>
@@ -171,7 +165,7 @@ function KeyDetails() {
                 </Box>
               </Paper>
 
-              {/* Detalhes da Chave */}
+              {/* Key Details */}
               <Paper elevation={2} sx={{ p: 2, borderRadius: '12px' }}>
                 <Typography variant="h6" gutterBottom fontWeight="bold">Detalhes da Chave</Typography>
                 <Stack spacing={1.5} sx={{ pl: 1 }}>
@@ -186,7 +180,7 @@ function KeyDetails() {
                 </Stack>
               </Paper>
 
-              {/* Status de Uso */}
+              {/* Usage Status */}
               <Paper elevation={2} sx={{ p: 2, borderRadius: '12px' }}>
                 <Typography variant="h6" gutterBottom fontWeight="bold">Status de Uso</Typography>
                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, pl: 1 }}>
@@ -199,7 +193,7 @@ function KeyDetails() {
                 </Box>
               </Paper>
 
-              {/* Ações */}
+              {/* Actions */}
               <Paper elevation={2} sx={{ p: 2, borderRadius: '12px' }}>
                 <Typography variant="h6" gutterBottom fontWeight="bold">Ações Rápidas</Typography>
                 <Stack spacing={1.5}>
@@ -224,7 +218,7 @@ function KeyDetails() {
                 </Stack>
               </Paper>
 
-              {/* Histórico */}
+              {/* History */}
               <Paper elevation={2} sx={{ p: 2, borderRadius: '12px'}}>
                 <Typography variant="h6" gutterBottom fontWeight="bold">Histórico de Movimentações</Typography>
                 <Divider sx={{ mb: 1 }}/>
@@ -239,7 +233,14 @@ function KeyDetails() {
                               secondary={`em ${item.timestamp}`}
                               primaryTypographyProps={{ fontWeight: 'bold' }}
                             />
-                            {item.report && item.report !== 'Nenhuma ocorrência' && (
+                             {item.photoURL && (
+                              <Tooltip title="Ver Foto" placement="top">
+                                <IconButton href={item.photoURL} target="_blank" sx={{ml: 1, mt: 1}}>
+                                    <CameraAltIcon />
+                                </IconButton>
+                              </Tooltip>
+                            )}
+                            {item.report && (
                                <Tooltip title={`Relato: ${item.report}`} placement="top">
                                   <Chip icon={<ReportIcon/>} label="Problema" color="error" size="small" sx={{ml:1, mt: 1}}/> 
                                </Tooltip>
@@ -257,10 +258,12 @@ function KeyDetails() {
         </Grid>
       </Container>
       
-      <ReportProblemModal 
-        open={isReportModalOpen} 
-        handleClose={() => setReportModalOpen(false)} 
-        handleSubmit={handleReturnSubmit}
+      <ActionModal 
+        open={isActionModalOpen} 
+        handleClose={() => setActionModalOpen(false)} 
+        handleSubmit={handleModalSubmit}
+        action={currentAction}
+        requiresPhoto={true} // Now all actions will require a photo
       />
     </>
   );
