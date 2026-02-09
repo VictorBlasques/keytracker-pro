@@ -38,6 +38,7 @@ function Admin() {
   const [userName, setUserName] = useState('');
   const [userCompany, setUserCompany] = useState('');
   const [userUf, setUserUf] = useState('');
+  const [focalPointEmail, setFocalPointEmail] = useState('');
   const [userError, setUserError] = useState('');
   const [userSuccess, setUserSuccess] = useState('');
 
@@ -106,8 +107,12 @@ function Admin() {
   const handleCreateUser = async () => {
     setUserError('');
     setUserSuccess('');
-    if (!email || !password || !userName || !userCompany || !userUf) {
+    if (!email || !password || !userName || !userCompany || !userUf || !focalPointEmail) {
       setUserError("Todos os campos para criar o usuário são obrigatórios.");
+      return;
+    }
+    if (!focalPointEmail.endsWith('@telefonica.com')) {
+      setUserError("O email do ponto focal deve ser um email da Telefônica (@telefonica.com).");
       return;
     }
     try {
@@ -118,7 +123,8 @@ function Admin() {
         name: userName,
         company: userCompany,
         uf: userUf,
-        email: user.email
+        email: user.email,
+        focalPoint: focalPointEmail
       });
 
       setUserSuccess(`Usuário ${email} criado com sucesso!`);
@@ -127,6 +133,7 @@ function Admin() {
       setUserName('');
       setUserCompany('');
       setUserUf('');
+      setFocalPointEmail('');
     } catch (err) {
       if (err.code === 'auth/email-already-in-use') {
         setUserError("Este endereço de email já está em uso.");
@@ -202,6 +209,7 @@ function Admin() {
                 </Select>
             </FormControl>
             <TextField label="Email do Novo Usuário" type="email" fullWidth value={email} onChange={(e) => setEmail(e.target.value)} sx={{ mb: 2 }} />
+            <TextField label="Email Ponto Focal (Telefônica)" type="email" fullWidth value={focalPointEmail} onChange={(e) => setFocalPointEmail(e.target.value)} sx={{ mb: 2 }} />
             <TextField label="Senha Provisória" type="password" fullWidth value={password} onChange={(e) => setPassword(e.target.value)} sx={{ mb: 3 }} />
             <Button variant="contained" color="secondary" onClick={handleCreateUser} startIcon={<PersonAddIcon />}>
               Criar Usuário
