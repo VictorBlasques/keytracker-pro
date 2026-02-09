@@ -50,7 +50,7 @@ function Layout({ children }) {
     { text: 'Início', icon: <HomeIcon />, path: '/' },
     { text: 'Dashboard', icon: <DashboardIcon />, path: '/dashboard' },
     { text: 'Chat', icon: <ChatIcon />, path: '/chat' },
-    { text: 'Adicionar Chave', icon: <AddIcon />, path: '/admin' },
+    { text: 'Painel ADM', icon: <AddIcon />, path: '/admin' },
   ];
 
   const drawer = (
