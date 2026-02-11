@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { 
     AppBar, 
@@ -24,21 +24,20 @@ import {
     Chat as ChatIcon,
     Add as AddIcon,
     ExitToApp as ExitToAppIcon,
-    VpnKey as VpnKeyIcon
+    VpnKey as VpnKeyIcon,
+    People as PeopleIcon // Ícone para gerenciamento de usuários
 } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext';
-import { auth } from '../firebase';
-import { signOut } from "firebase/auth";
 
 function Layout({ children }) {
-  const { currentUser } = useAuth();
+  const { currentUser, userData, signOut } = useAuth();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [drawerOpen, setDrawerOpen] = useState(false);
   const navigate = useNavigate();
 
   const handleLogout = async () => {
-    await signOut(auth);
+    await signOut();
     navigate('/login');
   };
 
@@ -46,12 +45,21 @@ function Layout({ children }) {
     setDrawerOpen(!drawerOpen);
   };
 
-  const menuItems = [
-    { text: 'Início', icon: <HomeIcon />, path: '/' },
-    { text: 'Dashboard', icon: <DashboardIcon />, path: '/dashboard' },
-    { text: 'Chat', icon: <ChatIcon />, path: '/chat' },
-    { text: 'Painel ADM', icon: <AddIcon />, path: '/admin' },
-  ];
+  const menuItems = useMemo(() => {
+    const userLevel = userData ? String(userData.nivel) : null;
+    
+    const allItems = [
+      { text: 'Início', icon: <HomeIcon />, path: '/', allowed: ['2', '3'] },
+      { text: 'Dashboard', icon: <DashboardIcon />, path: '/dashboard', allowed: ['2', '3'] },
+      { text: 'Chat', icon: <ChatIcon />, path: '/chat', allowed: ['1', '2', '3'] },
+      { text: 'Painel ADM', icon: <AddIcon />, path: '/admin', allowed: ['3'] },
+      { text: 'Gerenciar Usuários', icon: <PeopleIcon />, path: '/users', allowed: ['3'] }
+    ];
+
+    if (!userLevel) return [];
+
+    return allItems.filter(item => item.allowed.includes(userLevel));
+  }, [userData]);
 
   const drawer = (
     <Box

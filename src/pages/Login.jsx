@@ -1,36 +1,17 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { signInWithEmailAndPassword } from "firebase/auth";
-import { auth } from '../firebase'; // <-- CAMINHO CORRIGIDO
-import { Container, Card, CardContent, Typography, TextField, Button, Box, Alert } from '@mui/material';
+import { useAuth } from '../context/AuthContext';
+import { Container, Card, CardContent, Typography, TextField, Button, Box, CircularProgress } from '@mui/material';
 
 function Login() {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const { signIn, loadingAuth } = useAuth();
 
   const handleLogin = async () => {
-    setError('');
-    try {
-      await signInWithEmailAndPassword(auth, email, password);
-      navigate('/'); // Redireciona para a página principal após o login
-    } catch (err) {
-      // Mapeia os erros do Firebase para mensagens amigáveis
-      switch (err.code) {
-        case 'auth/user-not-found':
-        case 'auth/wrong-password':
-        case 'auth/invalid-credential':
-          setError('Email ou senha inválidos.');
-          break;
-        case 'auth/invalid-email':
-          setError('O formato do email é inválido.');
-          break;
-        default:
-          setError('Ocorreu um erro ao tentar fazer o login.');
-          break;
-      }
-    }
+    await signIn(email, password);
+    navigate('/'); // Redirect to home page after login attempt
   };
 
   return (
@@ -40,7 +21,7 @@ function Login() {
           <Typography variant="h4" component="h1" sx={{ mb: 4, textAlign: 'center', fontWeight: 'bold' }}>
             KeyTracker Pro
           </Typography>
-          {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+          
           <Box 
             component="form" 
             onSubmit={(e) => { e.preventDefault(); handleLogin(); }} 
@@ -55,6 +36,7 @@ function Login() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               sx={{ mb: 2 }}
+              disabled={loadingAuth}
             />
             <TextField
               label="Senha"
@@ -64,6 +46,7 @@ function Login() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               sx={{ mb: 3 }}
+              disabled={loadingAuth}
             />
             <Button 
               variant="contained" 
@@ -71,12 +54,13 @@ function Login() {
               fullWidth 
               type="submit"
               size="large"
+              disabled={loadingAuth}
               sx={{ 
                 py: 1.5, 
                 fontWeight: 'bold'
               }}
             >
-              Entrar
+              {loadingAuth ? <CircularProgress size={24} /> : 'Entrar'}
             </Button>
           </Box>
         </CardContent>

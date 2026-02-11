@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { auth, otherDb } from '../firebase';
-import { createUserWithEmailAndPassword } from "firebase/auth";
-import { collection, addDoc, doc, setDoc } from "firebase/firestore"; 
+import { useAuth } from '../context/AuthContext';
+import { otherDb } from '../firebase';
+import { collection, addDoc } from "firebase/firestore"; 
 import { 
     TextField, 
     Button, 
@@ -14,12 +14,14 @@ import {
     MenuItem, 
     Grid, 
     Container, 
-    Box, 
-    Alert 
+    Box,
+    CircularProgress
 } from '@mui/material';
 import { AddLocation as AddLocationIcon, PersonAdd as PersonAddIcon, MyLocation as MyLocationIcon } from '@mui/icons-material';
 
 function Admin() {
+  const { signUp, loadingAuth } = useAuth();
+
   // State para Adicionar Chave
   const [name, setName] = useState('');
   const [buildingName, setBuildingName] = useState('');
@@ -37,10 +39,9 @@ function Admin() {
   const [password, setPassword] = useState('');
   const [userName, setUserName] = useState('');
   const [userCompany, setUserCompany] = useState('');
+  const [userNivel, setUserNivel] = useState('1'); // Nivel padrão
   const [userUf, setUserUf] = useState('');
-  const [focalPointEmail, setFocalPointEmail] = useState('');
-  const [userError, setUserError] = useState('');
-  const [userSuccess, setUserSuccess] = useState('');
+  const [userSistema, setUserSistema] = useState('KeyTracker'); // Sistema padrão
 
   useEffect(() => {
     fetch('https://servicodados.ibge.gov.br/api/v1/localidades/estados')
@@ -105,47 +106,23 @@ function Admin() {
   };
 
   const handleCreateUser = async () => {
-    setUserError('');
-    setUserSuccess('');
-    if (!email || !password || !userName || !userCompany || !userUf || !focalPointEmail) {
-      setUserError("Todos os campos para criar o usuário são obrigatórios.");
+    // A validação de campos agora pode ser mais simples, 
+    // pois a lógica complexa está no AuthContext
+    if (!email || !password || !userName || !userCompany || !userUf) {
+      // O toast de erro já será exibido pelo AuthContext se algo der errado
       return;
     }
-    if (!focalPointEmail.endsWith('@telefonica.com')) {
-      setUserError("O email do ponto focal deve ser um email da Telefônica (@telefonica.com).");
-      return;
-    }
-    try {
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-      const user = userCredential.user;
+    
+    await signUp(email, password, userName, userCompany, userNivel, userUf, userSistema);
 
-      await setDoc(doc(otherDb, "users", user.uid), {
-        name: userName,
-        company: userCompany,
-        uf: userUf,
-        email: user.email,
-        focalPoint: focalPointEmail
-      });
-
-      setUserSuccess(`Usuário ${email} criado com sucesso!`);
-      setEmail('');
-      setPassword('');
-      setUserName('');
-      setUserCompany('');
-      setUserUf('');
-      setFocalPointEmail('');
-    } catch (err) {
-      if (err.code === 'auth/email-already-in-use') {
-        setUserError("Este endereço de email já está em uso.");
-      } else if (err.code === 'auth/invalid-email') {
-        setUserError("O formato do email é inválido.");
-      } else if (err.code === 'auth/weak-password') {
-        setUserError("A senha é muito fraca. Deve ter pelo menos 6 caracteres.");
-      } else {
-        setUserError("Ocorreu um erro ao criar o usuário.");
-      }
-      console.error("Erro ao criar usuário: ", err);
-    }
+    // Limpar campos após a tentativa de cadastro
+    setEmail('');
+    setPassword('');
+    setUserName('');
+    setUserCompany('');
+    setUserNivel('1');
+    setUserUf('');
+    setUserSistema('KeyTracker');
   };
 
   return (
@@ -197,8 +174,6 @@ function Admin() {
       <Card>
         <CardContent>
           <Typography variant="h5" sx={{ mb: 3 }}>Cadastrar Novo Usuário</Typography>
-          {userError && <Alert severity="error" sx={{ mb: 2 }}>{userError}</Alert>}
-          {userSuccess && <Alert severity="success" sx={{ mb: 2 }}>{userSuccess}</Alert>}
           <Box component="form" noValidate autoComplete="off">
             <TextField label="Nome Completo" fullWidth value={userName} onChange={(e) => setUserName(e.target.value)} sx={{ mb: 2 }} />
             <TextField label="Empresa" fullWidth value={userCompany} onChange={(e) => setUserCompany(e.target.value)} sx={{ mb: 2 }} />
@@ -208,11 +183,25 @@ function Admin() {
                     {keyUfs.map(uf => <MenuItem key={uf.id} value={uf.sigla}>{uf.sigla}</MenuItem>)}
                 </Select>
             </FormControl>
+            <FormControl fullWidth sx={{ mb: 2 }}>
+                <InputLabel>Nível</InputLabel>
+                <Select value={userNivel} label="Nível" onChange={(e) => setUserNivel(e.target.value)}>
+                    <MenuItem value="1">Usuário</MenuItem>
+                    <MenuItem value="2">Técnico</MenuItem>
+                    <MenuItem value="3">Admin</MenuItem>
+                </Select>
+            </FormControl>
+            <TextField label="Sistema" fullWidth value={userSistema} onChange={(e) => setUserSistema(e.target.value)} sx={{ mb: 2 }} />
             <TextField label="Email do Novo Usuário" type="email" fullWidth value={email} onChange={(e) => setEmail(e.target.value)} sx={{ mb: 2 }} />
-            <TextField label="Email Ponto Focal (Telefônica)" type="email" fullWidth value={focalPointEmail} onChange={(e) => setFocalPointEmail(e.target.value)} sx={{ mb: 2 }} />
             <TextField label="Senha Provisória" type="password" fullWidth value={password} onChange={(e) => setPassword(e.target.value)} sx={{ mb: 3 }} />
-            <Button variant="contained" color="secondary" onClick={handleCreateUser} startIcon={<PersonAddIcon />}>
-              Criar Usuário
+            <Button 
+              variant="contained" 
+              color="secondary" 
+              onClick={handleCreateUser} 
+              startIcon={loadingAuth ? <CircularProgress size={20} color="inherit" /> : <PersonAddIcon />}
+              disabled={loadingAuth}
+            >
+              {loadingAuth ? 'Criando...' : 'Criar Usuário'}
             </Button>
           </Box>
         </CardContent>
