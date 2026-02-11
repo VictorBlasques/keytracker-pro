@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { otherDb } from '../firebase';
@@ -33,7 +34,6 @@ import {
     Lock as InUseIcon,
     Search as SearchIcon,
     Clear as ClearIcon,
-    Apartment as ApartmentIcon,
     Person as PersonIcon
 } from '@mui/icons-material';
 
@@ -95,9 +95,9 @@ function Home() {
     return keys
       .filter(key => {
           const searchMatch = searchTerm ? 
-              key.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-              key.buildingName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-              key.buildingAcronym.toLowerCase().includes(searchTerm.toLowerCase())
+              (key.name && key.name.toLowerCase().includes(searchTerm.toLowerCase())) ||
+              (key.siglaMovel && key.siglaMovel.toLowerCase().includes(searchTerm.toLowerCase())) ||
+              (key.siglaFixa && key.siglaFixa.toLowerCase().includes(searchTerm.toLowerCase()))
               : true;
           const ufMatch = selectedUf ? key.uf === selectedUf : true;
           const municipioMatch = selectedMunicipio ? key.municipio === selectedMunicipio : true;
@@ -130,7 +130,7 @@ function Home() {
             <Grid item xs={12} sm={4}>
               <TextField 
                 fullWidth 
-                label="Buscar por Nome, Prédio ou Sigla"
+                label="Buscar por Nome, Sigla Movel ou Sigla Fixa"
                 variant="outlined" 
                 value={searchTerm} 
                 onChange={e => setSearchTerm(e.target.value)}
@@ -176,11 +176,6 @@ function Home() {
                                     Chave
                                 </TableSortLabel>
                             </TableCell>
-                            <TableCell style={{ minWidth: 170 }}>
-                                <TableSortLabel active={orderBy === 'buildingName'} direction={orderBy === 'buildingName' ? order : 'asc'} onClick={(e) => handleRequestSort(e, 'buildingName')}>
-                                    Prédio
-                                </TableSortLabel>
-                            </TableCell>
                             <TableCell>Status</TableCell>
                             <TableCell style={{ minWidth: 200 }}>
                                 <TableSortLabel active={orderBy === 'municipio'} direction={orderBy === 'municipio' ? order : 'asc'} onClick={(e) => handleRequestSort(e, 'municipio')}>
@@ -196,13 +191,12 @@ function Home() {
                             : filteredKeys
                         ).map((key) => (
                             <TableRow hover role="checkbox" tabIndex={-1} key={key.id}>
-                                <TableCell component="th" scope="row">{key.name}</TableCell>
-                                <TableCell>
+                                <TableCell component="th" scope="row">
                                   <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                                      <ApartmentIcon sx={{ mr: 1.5, color: 'text.secondary' }} />
+                                      <KeyIcon sx={{ mr: 1.5, color: 'text.secondary' }} />
                                       <Box>
-                                          <Typography variant="body2" fontWeight="bold">{key.buildingName}</Typography>
-                                          <Typography variant="caption" color="text.secondary">{key.buildingAcronym}</Typography>
+                                          <Typography variant="body2" fontWeight="bold">{key.name}</Typography>
+                                          <Typography variant="caption" color="text.secondary">{key.siglaMovel} - {key.siglaFixa}</Typography>
                                       </Box>
                                   </Box>
                                 </TableCell>

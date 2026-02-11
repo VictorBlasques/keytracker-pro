@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { collection, onSnapshot, doc, updateDoc, arrayUnion } from 'firebase/firestore';
+import { collection, onSnapshot, doc, updateDoc, arrayUnion, addDoc } from 'firebase/firestore';
 import { otherDb, storage } from '../firebase';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import haversine from 'haversine-distance';
@@ -14,7 +14,8 @@ import {
     Grid,
     Alert,
     IconButton,
-    Tooltip
+    Tooltip,
+    Fab
 } from '@mui/material';
 import {
     History as HistoryIcon,
@@ -22,11 +23,13 @@ import {
     PlayCircleOutline as UseIcon,
     CheckCircleOutline as ReturnIcon,
     ExitToApp as WithdrawIcon,
-    CameraAlt as CameraAltIcon
+    CameraAlt as CameraAltIcon,
+    Add as AddIcon
 } from '@mui/icons-material';
 import wazeIcon from '../assets/waze.svg';
 import googleMapsIcon from '../assets/google-maps.svg';
 import ActionModal from '../components/ActionModal';
+import AddKeyForm from '../components/AddKeyForm';
 
 const ChatStage = {
   SELECTING_UF: 'SELECTING_UF',
@@ -49,6 +52,7 @@ function ChatPage() {
   const [isAtStorageLocation, setIsAtStorageLocation] = useState(false);
 
   const [isActionModalOpen, setActionModalOpen] = useState(false);
+  const [isAddKeyModalOpen, setAddKeyModalOpen] = useState(false);
   const [currentAction, setCurrentAction] = useState(null);
 
   const chatEndRef = useRef(null);
@@ -181,6 +185,18 @@ function ChatPage() {
     setActionModalOpen(false);
   }
 
+  const handleAddKey = async (newKey) => {
+    try {
+      const keysCollectionRef = collection(otherDb, 'keys');
+      await addDoc(keysCollectionRef, newKey);
+      setChatHistory(prev => [...prev, {type: 'bot', text: `A chave **${newKey.name}** foi adicionada com sucesso.`}]);
+      setAddKeyModalOpen(false);
+    } catch (error) {
+      console.error('Erro ao adicionar a chave: ', error);
+      setChatHistory(prev => [...prev, {type: 'bot', text: 'Ocorreu um erro ao tentar adicionar a chave.'}]);
+    }
+  };
+
   const handleKeyAction = async (action) => {
     if (!userLocation && action !== 'return') {
         setChatHistory(prev => [...prev, {type: 'bot', text: 'Por favor, habilite o GPS e aguarde sua localização ser encontrada para realizar esta ação.'}]);
@@ -309,6 +325,16 @@ function ChatPage() {
         action={currentAction}
         requiresPhoto={true}
       />
+
+      <AddKeyForm 
+        open={isAddKeyModalOpen} 
+        handleClose={() => setAddKeyModalOpen(false)} 
+        handleAddKey={handleAddKey}
+      />
+
+      <Fab color="primary" aria-label="add" sx={{ position: 'fixed', bottom: 16, right: 16 }} onClick={() => setAddKeyModalOpen(true)}>
+        <AddIcon />
+      </Fab>
 
     </Container>
   );
