@@ -32,6 +32,7 @@ import {
     VpnKey as KeyIcon, 
     LockOpen as AvailableIcon, 
     Lock as InUseIcon,
+    HourglassEmpty as PendingIcon, // Icon for pending status
     Search as SearchIcon,
     Clear as ClearIcon,
     Person as PersonIcon
@@ -121,6 +122,36 @@ function Home() {
     setSelectedMunicipio('');
   };
 
+  const getStatusChip = (status) => {
+    let chipProps = {};
+    switch (status) {
+        case 'available':
+            chipProps = { 
+                icon: <AvailableIcon />, 
+                label: 'Disponível', 
+                sx: { backgroundColor: theme.palette.success.light, color: theme.palette.success.contrastText, fontWeight: 'bold' }
+            };
+            break;
+        case 'in use':
+            chipProps = { 
+                icon: <InUseIcon />, 
+                label: 'Em Uso', 
+                sx: { backgroundColor: theme.palette.warning.light, color: theme.palette.warning.contrastText, fontWeight: 'bold' }
+            };
+            break;
+        case 'em aprovação':
+            chipProps = { 
+                icon: <PendingIcon />, 
+                label: 'Em Aprovação', 
+                sx: { backgroundColor: theme.palette.info.light, color: theme.palette.info.contrastText, fontWeight: 'bold' }
+            };
+            break;
+        default:
+            chipProps = { label: 'Indefinido' };
+    }
+    return <Chip {...chipProps} size="small" />;
+  };
+
   return (
     <Container maxWidth="xl" sx={{ mt: 4, mb: 4 }}>
       <Paper elevation={2} sx={{ p: 3, mb: 4, borderRadius: '12px' }}>
@@ -201,22 +232,13 @@ function Home() {
                                   </Box>
                                 </TableCell>
                                 <TableCell>
-                                    <Chip 
-                                        icon={key.isWithUser ? <InUseIcon /> : <AvailableIcon />}
-                                        label={key.isWithUser ? 'Em Uso' : 'Disponível'}
-                                        sx={{ 
-                                            backgroundColor: key.isWithUser ? theme.palette.warning.light : theme.palette.success.light,
-                                            color: key.isWithUser ? theme.palette.warning.contrastText : theme.palette.success.contrastText,
-                                            fontWeight: 'bold'
-                                        }}
-                                        size="small"
-                                    />
+                                    {getStatusChip(key.status)}
                                 </TableCell>
                                 <TableCell>
                                     <Box sx={{ display: 'flex', alignItems: 'center', color: 'text.secondary' }}>
                                         <PersonIcon sx={{ mr: 1, color: 'text.secondary'}} fontSize='small' />
                                         <Typography variant="body2">
-                                            {key.isWithUser ? `Com: ${key.lastUsedBy || 'Não informado'}` : `${key.municipio}, ${key.uf}`}
+                                            {key.status === 'in use' ? `Com: ${key.lastUsedBy || 'Não informado'}` : `${key.municipio}, ${key.uf}`}
                                         </Typography>
                                     </Box>
                                 </TableCell>

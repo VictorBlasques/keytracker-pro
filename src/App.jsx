@@ -10,7 +10,8 @@ import Admin from './pages/Admin';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import ChatPage from './pages/Chat';
-import UserManagement from './pages/UserManagement'; // Importa a nova página
+import UserManagement from './pages/UserManagement';
+import Approval from './pages/Approval';
 import ProtectedRoute from './components/ProtectedRoute';
 
 // Componente para agrupar rotas que compartilham o mesmo layout
@@ -63,6 +64,14 @@ function App() {
               element={
                 <ProtectedRoute allowedLevels={['2', '3']}>
                   <KeyDetails />
+                </ProtectedRoute>
+              }
+            />
+            <Route 
+              path="/approval" 
+              element={
+                <ProtectedRoute allowedLevels={['2', '3']}>
+                  <Approval />
                 </ProtectedRoute>
               }
             />

@@ -25,7 +25,8 @@ import {
     Add as AddIcon,
     ExitToApp as ExitToAppIcon,
     VpnKey as VpnKeyIcon,
-    People as PeopleIcon // Ícone para gerenciamento de usuários
+    People as PeopleIcon,
+    CheckCircleOutline as CheckCircleOutlineIcon
 } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext';
 
@@ -52,6 +53,7 @@ function Layout({ children }) {
       { text: 'Início', icon: <HomeIcon />, path: '/', allowed: ['2', '3'] },
       { text: 'Dashboard', icon: <DashboardIcon />, path: '/dashboard', allowed: ['2', '3'] },
       { text: 'Chat', icon: <ChatIcon />, path: '/chat', allowed: ['1', '2', '3'] },
+      { text: 'Aprovações', icon: <CheckCircleOutlineIcon />, path: '/approval', allowed: ['2', '3'] },
       { text: 'Painel ADM', icon: <AddIcon />, path: '/admin', allowed: ['3'] },
       { text: 'Gerenciar Usuários', icon: <PeopleIcon />, path: '/users', allowed: ['3'] }
     ];

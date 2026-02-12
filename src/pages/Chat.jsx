@@ -98,7 +98,7 @@ function ChatPage() {
         const currentLocation = { lat: latitude, lng: longitude };
         setUserLocation(currentLocation);
         const distance = haversine(currentLocation, selectedKey.storageLocation);
-        setIsAtStorageLocation(distance <= 50);
+        setIsAtStorageLocation(distance <= 500);
       },
       () => { /* Silently ignore GPS failures */ },
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 1000 }
@@ -122,7 +122,7 @@ function ChatPage() {
         case ChatStage.SELECTING_MUNICIPIO:
           setSelectedMunicipio(option.value);
           setStage(ChatStage.SELECTING_KEY);
-          keysInMunicipio = allKeys.filter(k => k.uf === selectedUf && k.municipio === option.value);
+          keysInMunicipio = allKeys.filter(k => k.uf === selectedUf && k.municipio === option.value && k.status !== 'em aprovação');
           setOptions(keysInMunicipio.map(k => ({ label: k.name, value: k, type: 'key' })));
           setChatHistory(prev => [...prev, { type: 'user', text: option.label }, { type: 'bot', text: `Estas são as chaves em ${option.label}. Qual você deseja?` }]);
           break;
@@ -143,8 +143,8 @@ function ChatPage() {
     let photoURL = null;
 
     if (photo) {
-        const photoRef = ref(storage, `key_actions/${selectedKey.id}/${new Date().toISOString()}_${photo.name}`);
-        await uploadBytes(photoRef, photo);
+        const photoRef = ref(storage, `key_actions/${selectedKey.id}/${new Date().toISOString()}.jpg`);
+        await uploadBytes(photoRef, photo, { contentType: 'image/jpeg' });
         photoURL = await getDownloadURL(photoRef);
     }
 
@@ -185,15 +185,27 @@ function ChatPage() {
     setActionModalOpen(false);
   }
 
-  const handleAddKey = async (newKey) => {
+  const handleAddKey = async (newKeyData) => {
     try {
-      const keysCollectionRef = collection(otherDb, 'keys');
-      await addDoc(keysCollectionRef, newKey);
-      setChatHistory(prev => [...prev, {type: 'bot', text: `A chave **${newKey.name}** foi adicionada com sucesso.`}]);
-      setAddKeyModalOpen(false);
+        const { photo, ...keyData } = newKeyData;
+        let photoURL = null;
+
+        const newKeyRef = doc(collection(otherDb, 'keys'));
+
+        if (photo) {
+            const photoRef = ref(storage, `key_photos/${newKeyRef.id}/photo.jpg`);
+            await uploadBytes(photoRef, photo, { contentType: 'image/jpeg' });
+            photoURL = await getDownloadURL(photoRef);
+            keyData.photoURL = photoURL;
+        }
+
+        await addDoc(collection(otherDb, 'keys'), { ...keyData, id: newKeyRef.id });
+
+        setChatHistory(prev => [...prev, {type: 'bot', text: `A chave **${keyData.name}** foi adicionada com sucesso.`}]);
+        setAddKeyModalOpen(false);
     } catch (error) {
-      console.error('Erro ao adicionar a chave: ', error);
-      setChatHistory(prev => [...prev, {type: 'bot', text: 'Ocorreu um erro ao tentar adicionar a chave.'}]);
+        console.error('Erro ao adicionar a chave: ', error);
+        setChatHistory(prev => [...prev, {type: 'bot', text: 'Ocorreu um erro ao tentar adicionar a chave.'}]);
     }
   };
 

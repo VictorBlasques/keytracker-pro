@@ -1,5 +1,4 @@
-
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
     Modal,
     Box,
@@ -11,11 +10,12 @@ import {
     Select,
     MenuItem,
     InputLabel,
-    FormControl
+    FormControl,
+    IconButton
 } from '@mui/material';
 import { IMaskInput } from 'react-imask';
+import { PhotoCamera, Replay } from '@mui/icons-material';
 
-// Custom adapter for react-imask with MUI
 const TextMaskAdapter = React.forwardRef(function TextMaskAdapter(props, ref) {
     const { onChange, ...other } = props;
     return (
@@ -32,7 +32,6 @@ const TextMaskAdapter = React.forwardRef(function TextMaskAdapter(props, ref) {
     );
 });
 
-
 const style = {
     position: 'absolute',
     top: '50%',
@@ -43,6 +42,8 @@ const style = {
     border: '2px solid #000',
     boxShadow: 24,
     p: 4,
+    maxHeight: '90vh', 
+    overflowY: 'auto'
 };
 
 function AddKeyForm({ open, handleClose, handleAddKey }) {
@@ -56,6 +57,10 @@ function AddKeyForm({ open, handleClose, handleAddKey }) {
     const [keyMunicipios, setKeyMunicipios] = useState([]);
     const [keySelectedUf, setKeySelectedUf] = useState('');
     const [keySelectedMunicipio, setKeySelectedMunicipio] = useState('');
+    const [photo, setPhoto] = useState(null);
+    const [showCamera, setShowCamera] = useState(false);
+    const videoRef = useRef(null);
+    const canvasRef = useRef(null);
 
     useEffect(() => {
         fetch('https://servicodados.ibge.gov.br/api/v1/localidades/estados')
@@ -71,6 +76,42 @@ function AddKeyForm({ open, handleClose, handleAddKey }) {
         }
       }, [keySelectedUf]);
 
+    useEffect(() => {
+        if (showCamera) {
+            navigator.mediaDevices.getUserMedia({ video: true })
+                .then(stream => {
+                    if(videoRef.current) videoRef.current.srcObject = stream;
+                })
+                .catch(err => console.error("Error accessing camera: ", err));
+        } else {
+            if (videoRef.current && videoRef.current.srcObject) {
+                videoRef.current.srcObject.getTracks().forEach(track => track.stop());
+            }
+        }
+    }, [showCamera]);
+
+    const resetForm = () => {
+        setSiteName('');
+        setSiglaMovel('');
+        setSiglaFixa('');
+        setAddress('');
+        setKeySelectedUf('');
+        setKeySelectedMunicipio('');
+        setStorageLat('');
+        setStorageLng('');
+        setPhoto(null);
+        setShowCamera(false);
+    };
+
+    const handleTakePhoto = () => {
+        const context = canvasRef.current.getContext('2d');
+        context.drawImage(videoRef.current, 0, 0, 300, 200);
+        canvasRef.current.toBlob(blob => {
+            setPhoto(blob);
+        });
+        setShowCamera(false);
+    };
+
     const handleSubmit = () => {
         const newKey = {
             name: siteName,
@@ -83,15 +124,22 @@ function AddKeyForm({ open, handleClose, handleAddKey }) {
                 lat: parseFloat(storageLat.replace(',', '.')),
                 lng: parseFloat(storageLng.replace(',', '.'))
             },
-            status: 'em aprovação'
+            status: 'em aprovação',
+            photo
         };
         handleAddKey(newKey);
+        resetForm();
     };
+
+    const handleCancel = () => {
+        resetForm();
+        handleClose();
+    }
 
     return (
         <Modal
             open={open}
-            onClose={handleClose}
+            onClose={handleCancel}
             aria-labelledby="add-key-modal-title"
             aria-describedby="add-key-modal-description"
         >
@@ -100,15 +148,16 @@ function AddKeyForm({ open, handleClose, handleAddKey }) {
                     Adicionar Nova Chave
                 </Typography>
                 <Stack spacing={2} sx={{ mt: 2 }}>
-                    <TextField label="Nome do Site" value={siteName} onChange={(e) => setSiteName(e.target.value)} />
+                    <TextField label="Nome do Site" value={siteName} onChange={(e) => setSiteName(e.target.value)} fullWidth/>
                     <TextField 
                         label="Sigla Movel" 
                         value={siglaMovel} 
                         onChange={(e) => setSiglaMovel(e.target.value.toUpperCase())} 
                         inputProps={{ maxLength: 3, style: { textTransform: 'uppercase' } }}
+                        fullWidth
                     />
-                    <TextField label="Sigla Fixa" value={siglaFixa} onChange={(e) => setSiglaFixa(e.target.value)} />
-                    <TextField label="Endereço" value={address} onChange={(e) => setAddress(e.target.value)} />
+                    <TextField label="Sigla Fixa" value={siglaFixa} onChange={(e) => setSiglaFixa(e.target.value)} fullWidth/>
+                    <TextField label="Endereço" value={address} onChange={(e) => setAddress(e.target.value)} fullWidth/>
                     <FormControl fullWidth>
                         <InputLabel id="uf-select-label">UF</InputLabel>
                         <Select
@@ -146,10 +195,10 @@ function AddKeyForm({ open, handleClose, handleAddKey }) {
                             ))}
                         </Select>
                     </FormControl>
-                    <Grid container spacing={2}>
-                        <Grid item xs={6}>
+                    <Grid fullWidth spacing={2}>
+                        <Grid item xs={12}>
                             <TextField
-                                label="Latitude (Armazenamento)"
+                                label="Latitude"
                                 value={storageLat}
                                 onChange={(e) => setStorageLat(e.target.value)}
                                 name="storageLat"
@@ -157,11 +206,12 @@ function AddKeyForm({ open, handleClose, handleAddKey }) {
                                 InputProps={{
                                     inputComponent: TextMaskAdapter,
                                 }}
+                                fullWidth
                             />
                         </Grid>
-                        <Grid item xs={6}>
+                        <Grid item xs={12} sx={{ mt: 2 }}>
                             <TextField
-                                label="Longitude (Armazenamento)"
+                                label="Longitude"
                                 value={storageLng}
                                 onChange={(e) => setStorageLng(e.target.value)}
                                 name="storageLng"
@@ -169,12 +219,27 @@ function AddKeyForm({ open, handleClose, handleAddKey }) {
                                 InputProps={{
                                     inputComponent: TextMaskAdapter,
                                 }}
+                                fullWidth
                             />
                         </Grid>
                     </Grid>
+                    {showCamera ? (
+                        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                            <video ref={videoRef} autoPlay style={{ width: '300px', height: '200px', borderRadius: '8px' }} />
+                            <Button onClick={handleTakePhoto} variant="contained" startIcon={<PhotoCamera />} sx={{mt: 1}}>Tirar Foto</Button>
+                        </Box>
+                    ) : (
+                        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                            {photo && <img src={URL.createObjectURL(photo)} alt="preview" style={{ width: '300px', height: 'auto', borderRadius: '8px', marginBottom: '8px' }}/>}
+                            <Button onClick={() => setShowCamera(true)} variant="outlined" startIcon={photo ? <Replay /> : <PhotoCamera />}>
+                                {photo ? 'Tirar Novamente' : 'Adicionar Foto'}
+                            </Button>
+                        </Box>
+                    )}
+                     <canvas ref={canvasRef} style={{ display: 'none' }} width="300" height="200"/>
                     <Stack direction="row" spacing={2} sx={{ mt: 2 }}>
                         <Button variant="contained" onClick={handleSubmit}>Salvar</Button>
-                        <Button variant="outlined" onClick={handleClose}>Cancelar</Button>
+                        <Button variant="outlined" onClick={handleCancel}>Cancelar</Button>
                     </Stack>
                 </Stack>
             </Box>
